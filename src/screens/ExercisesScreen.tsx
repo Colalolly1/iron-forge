@@ -21,22 +21,32 @@ import {
 } from '../data/exercises';
 import { getMuscleGroupColor, generateId } from '../utils/helpers';
 import { renameExercise, saveCustomExercise } from '../utils/storage';
-import { Exercise, MuscleGroup, ExerciseCategory, BodyPart } from '../types';
-import { exerciseInMuscle, isLegChip, LEG_MUSCLES, MuscleChip, partMatches } from '../utils/bodyParts';
+import { Exercise, MuscleGroup, ExerciseCategory } from '../types';
+import { chipLabel, exerciseInChip, groupChips, groupOf, GROUP_MUSCLES, MuscleChip, muscleOf } from '../utils/bodyParts';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 
 /** Muscles to choose from when making or editing an exercise. */
 const MUSCLE_GROUPS: MuscleGroup[] = [
-  'chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms',
-  'quads', 'hamstrings', 'glutes', 'adductors', 'abductors', 'calves', 'core', 'traps', 'lats', 'cardio',
+  'chest',
+  ...GROUP_MUSCLES.back,
+  ...GROUP_MUSCLES.shoulders,
+  'biceps', 'triceps', 'forearms',
+  ...GROUP_MUSCLES.legs,
+  'core', 'cardio',
 ];
+/** An exercise that sits under none of them keeps its place: that one is listed too, first. */
+const muscleChoices = (current: MuscleGroup) =>
+  MUSCLE_GROUPS.includes(current) ? MUSCLE_GROUPS : [current, ...MUSCLE_GROUPS];
+const muscleChoiceLabel = (m: MuscleGroup) =>
+  m === 'back' || m === 'shoulders' ? `${MUSCLE_GROUP_LABELS[m]} (general)` : MUSCLE_GROUP_LABELS[m];
 
-/** The filter row. Legs is one tab; its muscles appear in a second row once it's picked. */
+/**
+ * The filter row. Back, Shoulders and Legs are one tab each; their muscles
+ * appear in a second row once the tab is picked.
+ */
 const FILTER_CHIPS: MuscleChip[] = [
-  'chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'legs', 'core', 'traps', 'lats', 'cardio',
+  'chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'legs', 'core', 'cardio',
 ];
-const LEG_CHIPS: MuscleChip[] = ['legs', ...LEG_MUSCLES];
-const chipLabel = (c: MuscleChip, inLegRow = false) => (c === 'legs' ? (inLegRow ? 'All legs' : 'Legs') : MUSCLE_GROUP_LABELS[c]);
 const chipColor = (c: MuscleChip) => getMuscleGroupColor(c === 'legs' ? 'quads' : c);
 
 const CATEGORIES: { label: string; value: ExerciseCategory }[] = [
@@ -70,8 +80,7 @@ export function ExercisesScreen({ navigation }: any) {
     let results = search ? searchExercises(search) : getAllExercises();
     if (selectedMuscle) {
       const m = selectedMuscle;
-      results = results.filter(e =>
-        m === 'legs' || LEG_MUSCLES.includes(m) ? partMatches(m as BodyPart, e) : exerciseInMuscle(m, e));
+      results = results.filter(e => exerciseInChip(m, e));
     }
     if (selectedCategory) {
       results = results.filter(e => e.category === selectedCategory);
@@ -83,14 +92,15 @@ export function ExercisesScreen({ navigation }: any) {
   const handleLongPress = useCallback((exercise: Exercise) => {
     setRenameTarget(exercise);
     setRenameInput(exercise.name);
-    setEditMuscle(exercise.primaryMuscle);
+    setEditMuscle(muscleOf(exercise));
     setRenameModalVisible(true);
   }, []);
 
   const handleRenameConfirm = useCallback(async () => {
     if (!renameTarget || !renameInput.trim()) return;
     const newName = renameInput.trim();
-    const muscleChanged = editMuscle !== renameTarget.primaryMuscle;
+    // Against the muscle as it is shown, so a new name alone never moves the exercise.
+    const muscleChanged = editMuscle !== muscleOf(renameTarget);
     const nameChanged = newName !== renameTarget.name;
     if (!nameChanged && !muscleChanged) {
       setRenameModalVisible(false);
@@ -126,6 +136,9 @@ export function ExercisesScreen({ navigation }: any) {
     setCreateName('');
     setRefreshKey(k => k + 1);
   }, [createName, createMuscle, createCategory]);
+
+  /** Back, Shoulders or Legs, when that tab or one of its muscles is picked. */
+  const selectedGroup = groupOf(selectedMuscle);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -196,7 +209,8 @@ export function ExercisesScreen({ navigation }: any) {
           </Text>
         </Pressable>
         {FILTER_CHIPS.map(m => {
-          const on = m === 'legs' ? isLegChip(selectedMuscle) : selectedMuscle === m;
+          const hasParts = groupOf(m) === m;
+          const on = hasParts ? selectedGroup === m : selectedMuscle === m;
           return (
             <Pressable
               key={m}
@@ -207,22 +221,22 @@ export function ExercisesScreen({ navigation }: any) {
               ]}
             >
               <Text style={[styles.filterChipText, on && { color: chipColor(m) }]}>
-                {chipLabel(m)}{m === 'legs' ? (on ? '  ▾' : '  ▸') : ''}
+                {chipLabel(m)}{hasParts ? (on ? '  ▾' : '  ▸') : ''}
               </Text>
             </Pressable>
           );
         })}
       </ScrollView>
 
-      {/* Legs' subcategories, under the main row */}
-      {isLegChip(selectedMuscle) && (
+      {/* The picked tab's own muscles, under the main row */}
+      {selectedGroup && (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           style={[styles.filterScroll, { marginBottom: Spacing.sm }]}
           contentContainerStyle={styles.filterContent}
         >
-          {LEG_CHIPS.map(m => (
+          {groupChips(selectedGroup).map(m => (
             <Pressable
               key={m}
               onPress={() => setSelectedMuscle(m)}
@@ -287,14 +301,14 @@ export function ExercisesScreen({ navigation }: any) {
             <View
               style={[
                 styles.muscleIndicator,
-                { backgroundColor: getMuscleGroupColor(item.primaryMuscle) },
+                { backgroundColor: getMuscleGroupColor(muscleOf(item)) },
               ]}
             />
             <View style={{ flex: 1 }}>
               <Text style={styles.exerciseName}>{item.name}</Text>
               <View style={styles.exerciseMeta}>
-                <MuscleGroupBadge muscle={item.primaryMuscle} />
-                {item.secondaryMuscles.slice(0, 2).map(m => (
+                <MuscleGroupBadge muscle={muscleOf(item)} />
+                {(item.secondaryMuscles ?? []).slice(0, 2).map(m => (
                   <MuscleGroupBadge key={m} muscle={m} />
                 ))}
               </View>
@@ -336,7 +350,7 @@ export function ExercisesScreen({ navigation }: any) {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.muscleChips}
             >
-              {MUSCLE_GROUPS.map(m => (
+              {muscleChoices(renameTarget ? muscleOf(renameTarget) : editMuscle).map(m => (
                 <Pressable
                   key={m}
                   onPress={() => setEditMuscle(m)}
@@ -351,7 +365,7 @@ export function ExercisesScreen({ navigation }: any) {
                       editMuscle === m && styles.muscleChipTextActive,
                     ]}
                   >
-                    {MUSCLE_GROUP_LABELS[m]}
+                    {muscleChoiceLabel(m)}
                   </Text>
                 </Pressable>
               ))}
@@ -475,7 +489,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   hint: {
-    color: Colors.textTertiary,
+    color: Colors.textSecondary,
     fontSize: FontSize.xs,
     fontWeight: '600',
     marginTop: 2,

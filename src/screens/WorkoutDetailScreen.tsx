@@ -25,6 +25,7 @@ import {
   getWorkoutMuscleGroups,
   calculateVolume,
 } from '../utils/helpers';
+import { muscleOf } from '../utils/bodyParts';
 import { Workout, UserProfile, WorkoutExercise, WorkoutSet } from '../types';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 
@@ -338,7 +339,11 @@ export function WorkoutDetailScreen({ route, navigation }: any) {
                   </Pressable>
                 )}
               </View>
-              {!editing && <MuscleGroupBadge muscle={we.exercise.primaryMuscle} />}
+              {!editing && (
+                <View style={styles.badgeRow}>
+                  <MuscleGroupBadge muscle={muscleOf(we.exercise)} />
+                </View>
+              )}
 
               <View style={styles.setsTable}>
                 {(() => {
@@ -522,7 +527,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
   },
   time: {
-    color: Colors.textTertiary,
+    color: Colors.textSecondary,
     fontSize: FontSize.sm,
   },
   statsRow: {
@@ -557,6 +562,8 @@ const styles = StyleSheet.create({
   exerciseCard: {
     gap: Spacing.sm,
   },
+  // Keeps the muscle label its own width instead of stretching across the page.
+  badgeRow: { flexDirection: 'row' },
   exerciseNameRow: {
     flexDirection: 'row',
     alignItems: 'center',

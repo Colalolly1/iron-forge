@@ -17,34 +17,34 @@ import { getAllExercises, searchExercises, MUSCLE_GROUP_LABELS, registerCustomEx
 import { getMuscleGroupColor, generateId, getRelativeTime } from '../utils/helpers';
 import { getCustomExercises, saveCustomExercise, getLastUsed } from '../utils/storage';
 import { Exercise, MuscleGroup, ExerciseCategory, ExerciseForce, BodyPart } from '../types';
-import { bodyPartOf, partMatches, isLegChip, LEG_MUSCLES, MuscleChip, BODY_PART_LABELS } from '../utils/bodyParts';
+import {
+  ANY_PART_LABELS, BODY_PART_LABELS, chipLabel, exerciseInChip, groupChips, groupOf, GROUP_MUSCLES,
+  MuscleChip, muscleOf, partMatches,
+} from '../utils/bodyParts';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 
+/** Muscles to choose from when making an exercise. */
 const MUSCLE_GROUPS: MuscleGroup[] = [
-  'chest', 'back', 'shoulders', 'biceps', 'triceps',
-  'quads', 'hamstrings', 'glutes', 'adductors', 'abductors', 'calves', 'core', 'full_body', 'cardio',
+  'chest',
+  ...GROUP_MUSCLES.back,
+  ...GROUP_MUSCLES.shoulders,
+  'biceps', 'triceps', 'forearms',
+  ...GROUP_MUSCLES.legs,
+  'core', 'full_body', 'cardio',
 ];
 
-/** Back covers lats and traps too; arms-adjacent forearms sit under biceps. */
-const MUSCLE_FAMILY: Partial<Record<MuscleGroup, MuscleGroup[]>> = {
-  back: ['back', 'lats', 'traps'],
-  biceps: ['biceps', 'forearms'],
-};
-
-/** The filter tabs. Legs is one tab; its muscles appear in a second row once it's picked. */
+/**
+ * The filter tabs. Back, Shoulders and Legs are one tab each; their muscles
+ * appear in a second row once the tab is picked.
+ */
 type Chip = MuscleChip;
 const CHIPS: Chip[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'legs', 'core', 'full_body', 'cardio'];
-const LEG_CHIPS: Chip[] = ['legs', ...LEG_MUSCLES];
-const chipLabel = (c: Chip, inLegRow = false) => (c === 'legs' ? (inLegRow ? 'All legs' : 'Legs') : MUSCLE_GROUP_LABELS[c]);
 const chipColor = (c: Chip) => getMuscleGroupColor(c === 'legs' ? 'quads' : c);
 
 function inChip(c: Chip, e: Exercise): boolean {
-  if (c === 'legs') return partMatches('legs', e);
-  if (LEG_MUSCLES.includes(c)) return partMatches(c as BodyPart, e);
-  const family = MUSCLE_FAMILY[c] ?? [c];
-  // Full-body exercises placed by their name (e.g. "Squat (Barbell)" from Strong) show under that muscle too.
-  const part = bodyPartOf(e);
-  return family.includes(e.primaryMuscle) || (e.primaryMuscle === 'full_body' && !!part && family.includes(part as MuscleGroup));
+  // There is no Forearms tab here: forearm work sits under Biceps.
+  if (c === 'biceps') return ['biceps', 'forearms'].includes(muscleOf(e));
+  return exerciseInChip(c, e);
 }
 
 const CATEGORIES: { value: ExerciseCategory; label: string }[] = [
@@ -96,6 +96,13 @@ export function ExercisePickerModal({
   }, [visible, onlyPart]);
 
   const part = onlyPart;
+  /** Back, Shoulders or Legs, when that tab or one of its muscles is picked. */
+  const selectedGroup = groupOf(selectedMuscle);
+  /** Choosing for a whole group ("any shoulder exercise"): its muscles can narrow the list. */
+  const partGroup = part && groupOf(part) === part ? part : null;
+  const narrowed = partGroup && selectedMuscle && selectedMuscle !== partGroup && groupOf(selectedMuscle) === partGroup
+    ? selectedMuscle
+    : null;
 
   useEffect(() => {
     if (visible) {
@@ -112,7 +119,8 @@ export function ExercisePickerModal({
     if (!visible) return [];
     const exercises = getAllExercises();
     const matching = part
-      ? (search ? searchExercises(search) : exercises).filter(e => partMatches(part, e))
+      ? (search ? searchExercises(search) : exercises)
+          .filter(e => partMatches(part, e) && (!narrowed || exerciseInChip(narrowed, e)))
       : search
       ? searchExercises(search)
       : selectedMuscle
@@ -124,7 +132,7 @@ export function ExercisePickerModal({
       .map((e, i) => ({ e, i, t: usedAt(e) }))
       .sort((a, b) => b.t - a.t || a.i - b.i)
       .map(x => x.e);
-  }, [visible, part, search, selectedMuscle, lastUsed, refreshKey]);
+  }, [visible, part, narrowed, search, selectedMuscle, lastUsed, refreshKey]);
 
   const handleCreate = async () => {
     if (!newName.trim()) {
@@ -263,7 +271,32 @@ export function ExercisePickerModal({
         {!showCreateForm && (
           <>
             {part && (
-              <Text style={styles.onlyPartTitle}>{BODY_PART_LABELS[part]} exercises</Text>
+              <Text style={styles.onlyPartTitle}>
+                {partGroup ? ANY_PART_LABELS[partGroup] : `${BODY_PART_LABELS[part]} exercises`}
+              </Text>
+            )}
+            {partGroup && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.partFilter}
+                contentContainerStyle={styles.muscleFilterContent}
+              >
+                {groupChips(partGroup).map(m => {
+                  const on = m === partGroup ? !narrowed : narrowed === m;
+                  return (
+                    <Pressable
+                      key={m}
+                      onPress={() => setSelectedMuscle(m)}
+                      style={[styles.partChip, on && styles.partChipActive]}
+                    >
+                      <Text style={[styles.partChipText, on && styles.partChipTextActive]}>
+                        {chipLabel(m, true)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
             )}
             {!search && !part && (
               <ScrollView
@@ -289,7 +322,8 @@ export function ExercisePickerModal({
                   </Text>
                 </Pressable>
                 {CHIPS.map(m => {
-                  const on = m === 'legs' ? isLegChip(selectedMuscle) : selectedMuscle === m;
+                  const hasParts = groupOf(m) === m;
+                  const on = hasParts ? selectedGroup === m : selectedMuscle === m;
                   return (
                     <Pressable
                       key={m}
@@ -300,7 +334,7 @@ export function ExercisePickerModal({
                       ]}
                     >
                       <Text style={[styles.muscleChipText, on && { color: chipColor(m) }]}>
-                        {chipLabel(m)}{m === 'legs' ? (on ? '  ▾' : '  ▸') : ''}
+                        {chipLabel(m)}{hasParts ? (on ? '  ▾' : '  ▸') : ''}
                       </Text>
                     </Pressable>
                   );
@@ -308,21 +342,21 @@ export function ExercisePickerModal({
               </ScrollView>
             )}
 
-            {/* Legs' subcategories, under the main row */}
-            {!search && !part && isLegChip(selectedMuscle) && (
+            {/* The picked tab's own muscles, under the main row */}
+            {!search && !part && selectedGroup && (
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                style={styles.legFilter}
+                style={styles.partFilter}
                 contentContainerStyle={styles.muscleFilterContent}
               >
-                {LEG_CHIPS.map(m => (
+                {groupChips(selectedGroup).map(m => (
                   <Pressable
                     key={m}
                     onPress={() => setSelectedMuscle(m)}
-                    style={[styles.legChip, selectedMuscle === m && styles.legChipActive]}
+                    style={[styles.partChip, selectedMuscle === m && styles.partChipActive]}
                   >
-                    <Text style={[styles.legChipText, selectedMuscle === m && styles.legChipTextActive]}>
+                    <Text style={[styles.partChipText, selectedMuscle === m && styles.partChipTextActive]}>
                       {chipLabel(m, true)}
                     </Text>
                   </Pressable>
@@ -349,7 +383,7 @@ export function ExercisePickerModal({
                       {item.isCustom && <Text style={styles.customTag}> (Custom)</Text>}
                     </Text>
                     <View style={styles.exerciseMeta}>
-                      <MuscleGroupBadge muscle={item.primaryMuscle} />
+                      <MuscleGroupBadge muscle={muscleOf(item)} />
                       <Text style={styles.exerciseCategory}>
                         {item.category.replace('_', ' ')}
                       </Text>
@@ -498,28 +532,28 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  legFilter: {
+  partFilter: {
     flexGrow: 0,
     flexShrink: 0,
     marginBottom: Spacing.sm,
   },
-  legChip: {
+  partChip: {
     paddingHorizontal: Spacing.sm + 2,
     paddingVertical: Spacing.xs + 1,
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  legChipActive: {
+  partChipActive: {
     borderColor: Colors.text,
     borderWidth: 2,
   },
-  legChipText: {
+  partChipText: {
     color: Colors.textSecondary,
     fontSize: FontSize.xs,
     fontWeight: '600',
   },
-  legChipTextActive: {
+  partChipTextActive: {
     color: Colors.text,
     fontWeight: '800',
   },
@@ -563,7 +597,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
   exerciseCategory: {
-    color: Colors.textTertiary,
+    color: Colors.textSecondary,
     fontSize: FontSize.xs,
     textTransform: 'capitalize',
   },

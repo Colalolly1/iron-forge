@@ -720,7 +720,7 @@ const modalStyles = StyleSheet.create({
     fontWeight: '700',
   },
   prDate: {
-    color: Colors.textTertiary,
+    color: Colors.textSecondary,
     fontSize: FontSize.xs,
     fontWeight: '600',
   },

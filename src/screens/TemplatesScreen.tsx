@@ -22,7 +22,7 @@ import { readPickedFile } from '../utils/export';
 import * as DocumentPicker from 'expo-document-picker';
 import { EXERCISE_MAP } from '../data/exercises';
 import { exercisesFromTemplate, targetsFromTemplate } from '../utils/startTemplate';
-import { BODY_PART_LABELS, slotSets } from '../utils/bodyParts';
+import { BODY_PART_LABELS, slotSets, templateMuscles } from '../utils/bodyParts';
 import { DEFAULT_TEMPLATES } from '../data/templates';
 import {
   formatDuration,
@@ -207,7 +207,7 @@ export function TemplatesScreen({ navigation }: any) {
               </View>
 
               <View style={styles.templateMuscles}>
-                {template.muscleGroups.map(m => (
+                {templateMuscles(template, template.muscleGroups).map(m => (
                   <MuscleGroupBadge key={m} muscle={m} />
                 ))}
                 {template.estimatedDuration && (

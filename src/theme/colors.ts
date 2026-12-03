@@ -27,10 +27,13 @@ export const Colors = {
   danger: '#999999',
   dangerMuted: 'rgba(153, 153, 153, 0.08)',
 
-  // Text — high contrast B&W
+  // Text — high contrast B&W.
+  // An e-ink screen has few greys and draws the dark ones as a faint speckle,
+  // so anything meant to be read stays light: secondary is for captions and
+  // labels, tertiary only for decoration and placeholders, never for facts.
   text: '#FFFFFF',
-  textSecondary: '#AAAAAA',
-  textTertiary: '#666666',
+  textSecondary: '#D0D0D0',
+  textTertiary: '#8C8C8C',
   textInverse: '#000000',
 
   // Borders

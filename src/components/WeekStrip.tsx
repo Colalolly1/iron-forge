@@ -86,8 +86,9 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     gap: Spacing.md,
   },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
-  cell: { alignItems: 'center', gap: 5, width: 42 },
+  row: { flexDirection: 'row' },
+  // A seventh of the row each, so the week fits a narrow screen too.
+  cell: { flex: 1, alignItems: 'center', gap: 5 },
   letter: { color: Colors.textSecondary, fontSize: FontSize.xs, fontWeight: '600' },
   letterToday: { color: Colors.text },
   cellName: { color: Colors.textSecondary, fontSize: 10, height: 12 },

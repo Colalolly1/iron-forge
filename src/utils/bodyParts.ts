@@ -1,35 +1,60 @@
 import { BodyPart, BodyPartTarget, Exercise, MuscleGroup, Workout } from '../types';
+import { EXERCISE_MAP, LIBRARY_MUSCLE, MUSCLE_GROUP_LABELS } from '../data/exercises';
+
+/** The body parts with parts of their own: one tab, then its muscles in a second row. */
+export type GroupPart = 'back' | 'shoulders' | 'legs';
+
+export const GROUP_PARTS: GroupPart[] = ['back', 'shoulders', 'legs'];
+
+/** The muscles inside each group, in the order they are listed. */
+export const GROUP_MUSCLES: Record<GroupPart, MuscleGroup[]> = {
+  back: ['lats', 'upper_back', 'lower_back', 'traps'],
+  shoulders: ['front_delts', 'side_delts', 'rear_delts'],
+  legs: ['quads', 'hamstrings', 'glutes', 'adductors', 'abductors', 'calves'],
+};
 
 export const BODY_PARTS: BodyPart[] = [
-  'chest', 'back', 'shoulders', 'traps',
+  'chest',
+  'back', 'lats', 'upper_back', 'lower_back', 'traps',
+  'shoulders', 'front_delts', 'side_delts', 'rear_delts',
   'biceps', 'triceps', 'forearms',
-  'legs', 'quads', 'hamstrings', 'glutes', 'adductors', 'abductors', 'calves', 'core',
+  'legs', 'quads', 'hamstrings', 'glutes', 'adductors', 'abductors', 'calves',
+  'core',
 ];
 
 /** The leg muscles: shown as subcategories of Legs wherever muscles are listed. */
-export const LEG_MUSCLES: MuscleGroup[] = ['quads', 'hamstrings', 'glutes', 'adductors', 'abductors', 'calves'];
+export const LEG_MUSCLES: MuscleGroup[] = GROUP_MUSCLES.legs;
 
-/** What a Legs target takes: any of these. */
-export const LEG_PARTS: BodyPart[] = LEG_MUSCLES as BodyPart[];
-
-/** A muscle filter: one muscle group, or Legs for every leg muscle at once. */
+/** A muscle filter: one muscle group, or a whole group (Back, Shoulders, Legs) at once. */
 export type MuscleChip = MuscleGroup | 'legs';
 
-/** Legs, or one of its subcategories, is selected. */
-export function isLegChip(c: MuscleChip | null): boolean {
-  return c === 'legs' || (!!c && LEG_MUSCLES.includes(c));
+function isGroup(c: string | null | undefined): c is GroupPart {
+  return c === 'back' || c === 'shoulders' || c === 'legs';
 }
 
-/** Is an exercise in this muscle group? Full-body ones count where their name places them. */
-export function exerciseInMuscle(m: MuscleGroup, e: Exercise): boolean {
-  return e.primaryMuscle === m || (e.primaryMuscle === 'full_body' && bodyPartOf(e) === m);
+/** The group a filter or body part is, or sits in: 'lats' and 'back' both give 'back'. */
+export function groupOf(c: MuscleChip | BodyPart | null | undefined): GroupPart | null {
+  if (!c) return null;
+  if (isGroup(c)) return c;
+  return GROUP_PARTS.find(g => GROUP_MUSCLES[g].includes(c as MuscleGroup)) ?? null;
+}
+
+/** A group's own row of filters: the whole group first, then each of its muscles. */
+export function groupChips(g: GroupPart): MuscleChip[] {
+  return [g, ...GROUP_MUSCLES[g]];
 }
 
 export const BODY_PART_LABELS: Record<BodyPart, string> = {
   chest: 'Chest',
   back: 'Back',
+  lats: 'Lats',
+  upper_back: 'Upper back',
+  lower_back: 'Lower back',
   traps: 'Traps',
   shoulders: 'Shoulders',
+  front_delts: 'Front delts',
+  side_delts: 'Side delts',
+  rear_delts: 'Rear delts',
   biceps: 'Biceps',
   triceps: 'Triceps',
   forearms: 'Forearms',
@@ -43,9 +68,29 @@ export const BODY_PART_LABELS: Record<BodyPart, string> = {
   core: 'Core',
 };
 
+/** What a whole group is called when it is asked for as a target. */
+export const ANY_PART_LABELS: Record<GroupPart, string> = {
+  back: 'Any back exercise',
+  shoulders: 'Any shoulder exercise',
+  legs: 'Any leg exercise',
+};
+
+/** What a filter is called. In its group's own row the whole group reads "All back". */
+export function chipLabel(c: MuscleChip, inGroupRow = false): string {
+  if (isGroup(c)) return inGroupRow ? `All ${BODY_PART_LABELS[c].toLowerCase()}` : BODY_PART_LABELS[c];
+  return MUSCLE_GROUP_LABELS[c];
+}
+
+// ─── Which muscle an exercise trains ────────────────────────────────────────
+//
+// Workouts keep a copy of each exercise as it was when it was logged, and so
+// do renamed and custom exercises. Copies made before the delts and the back
+// parts existed say only 'shoulders' or 'back'. Nothing saved is rewritten:
+// the precise muscle is worked out here, each time it is needed.
+
 // Exercises filed as full body (mostly ones imported from Strong under names
 // the app didn't know, like "Squat (Barbell)") are placed by their name.
-const NAME_HINTS: [RegExp, BodyPart][] = [
+const LEG_HINTS: [RegExp, MuscleGroup][] = [
   [/\bcalf|calves/i, 'calves'],
   [/leg curl|hamstring|romanian|\brdl\b|stiff[- ]?leg|good ?morning|nordic/i, 'hamstrings'],
   [/adduct|copenhagen/i, 'adductors'],
@@ -54,26 +99,80 @@ const NAME_HINTS: [RegExp, BodyPart][] = [
   [/squat|lunge|leg press|leg extension|step[- ]?up|sissy|pistol/i, 'quads'],
 ];
 
-/** Which body part an exercise trains. */
-export function bodyPartOf(e: Exercise): BodyPart | null {
-  switch (e.primaryMuscle) {
-    case 'lats':
-    case 'back':
-      return 'back';
-    case 'cardio':
-      return null;
-    case 'full_body':
-      return NAME_HINTS.find(([re]) => re.test(e.name))?.[1] ?? null;
-    default:
-      return e.primaryMuscle as BodyPart;
-  }
+// The same for imported and custom exercises filed as full body, where the
+// name leaves no doubt. Built-in full-body lifts (cleans, snatches) stay put.
+const IMPORT_HINTS: [RegExp, MuscleGroup][] = [
+  [/rear delt|reverse (fly|flye|pec)|face ?pull|pull[- ]?apart/i, 'rear_delts'],
+  [/lateral raise|side raise|upright row/i, 'side_delts'],
+  [/front raise|(shoulder|overhead|military|arnold) press|\bohp\b/i, 'front_delts'],
+  [/shrug/i, 'traps'],
+  [/pull[- ]?down|pull[- ]?up|chin[- ]?up|pull[- ]?over/i, 'lats'],
+  [/dead ?lift|rack pull|back extension|hyperextension/i, 'lower_back'],
+  [/\brows?\b/i, 'upper_back'],
+];
+
+// For an exercise that says only 'shoulders' or 'back': its part, by name.
+const PART_HINTS: Record<'shoulders' | 'back', [RegExp, MuscleGroup][]> = {
+  shoulders: [
+    [/rear|reverse (fly|flye|pec)|face ?pull|pull[- ]?apart/i, 'rear_delts'],
+    [/lateral|side raise|upright row|\blu raise/i, 'side_delts'],
+    [/front raise|press|push[- ]?up|handstand|\bohp\b/i, 'front_delts'],
+  ],
+  back: [
+    [/shrug/i, 'traps'],
+    [/pull[- ]?down|pull[- ]?up|chin[- ]?up|pull[- ]?over|\blats?\b/i, 'lats'],
+    [/dead ?lift|rack pull|block pull|extension|hyper|good ?morning|superman|lower back/i, 'lower_back'],
+    [/\brows?\b|face ?pull|pull[- ]?apart|upper back|mid back/i, 'upper_back'],
+  ],
+};
+
+// Built-in exercises that left Back for the rear delts. A copy saved while
+// they were still under Back follows them; one the user moved there doesn't.
+const WAS_BACK = new Set(['cable-face-pull', 'band-pull-apart']);
+
+function hinted(hints: [RegExp, MuscleGroup][], name: string): MuscleGroup | undefined {
+  return hints.find(([re]) => re.test(name))?.[1];
 }
 
-/** Does an exercise count for a target on this body part? Legs takes any leg part. */
+/** The muscle an exercise trains, as precisely as the app knows it. */
+export function muscleOf(e: Exercise): MuscleGroup {
+  const m = e.primaryMuscle;
+  if (m === 'shoulders' || m === 'back') {
+    const library = LIBRARY_MUSCLE.get(e.id);
+    if (library) {
+      // The library keeps a few general on purpose (rotator cuff work, mobility).
+      if (library === m) return m;
+      if (groupOf(library) === m || (m === 'back' && WAS_BACK.has(e.id))) return library;
+    }
+    return hinted(PART_HINTS[m], e.name) ?? m;
+  }
+  if (m === 'full_body') {
+    return hinted(LEG_HINTS, e.name)
+      ?? (LIBRARY_MUSCLE.has(e.id) ? undefined : hinted(IMPORT_HINTS, e.name))
+      ?? m;
+  }
+  return m;
+}
+
+/** Which body part an exercise trains. */
+export function bodyPartOf(e: Exercise): BodyPart | null {
+  const m = muscleOf(e);
+  return m === 'cardio' || m === 'full_body' ? null : (m as BodyPart);
+}
+
+/** Does an exercise count for a target on this body part? A group takes any of its parts. */
 export function partMatches(part: BodyPart, e: Exercise): boolean {
   const p = bodyPartOf(e);
   if (!p) return false;
-  return part === 'legs' ? LEG_PARTS.includes(p) : p === part;
+  return p === part || (isGroup(part) && GROUP_MUSCLES[part].includes(p as MuscleGroup));
+}
+
+/** Is an exercise under this filter? */
+export function exerciseInChip(c: MuscleChip, e: Exercise): boolean {
+  if (isGroup(c)) return partMatches(c, e);
+  // Full Body lists everything filed there, also what its name places under a muscle.
+  if (c === 'full_body') return e.primaryMuscle === 'full_body';
+  return muscleOf(e) === c;
 }
 
 /** The muscle groups a body part covers (for badges and stats). */
@@ -81,10 +180,30 @@ export function musclesOfPart(part: BodyPart): MuscleGroup[] {
   return part === 'legs' ? LEG_MUSCLES : [part as MuscleGroup];
 }
 
-/** Targets an exercise could count for: an exact body part before Legs. */
+/**
+ * The muscles a template trains, from what is in it now: its exercises' own,
+ * or what its targets cover. `saved` is shown when none of it can be placed.
+ */
+export function templateMuscles(
+  t: { kind?: 'fixed' | 'targets'; exercises: { exerciseId: string }[]; targets?: BodyPartTarget[] },
+  saved: MuscleGroup[] = [],
+): MuscleGroup[] {
+  const found = new Set<MuscleGroup>();
+  if (t.kind === 'targets') {
+    (t.targets ?? []).forEach(x => musclesOfPart(x.part).forEach(m => found.add(m)));
+  } else {
+    t.exercises.forEach(x => {
+      const e = EXERCISE_MAP.get(x.exerciseId);
+      if (e) found.add(muscleOf(e));
+    });
+  }
+  return found.size > 0 ? Array.from(found) : saved;
+}
+
+/** Targets an exercise could count for: its own body part before a whole group. */
 function matchingTargets<T extends BodyPartTarget>(targets: T[], e: Exercise): T[] {
   const fits = targets.filter(t => partMatches(t.part, e));
-  return [...fits.filter(t => t.part !== 'legs'), ...fits.filter(t => t.part === 'legs')];
+  return [...fits.filter(t => !isGroup(t.part)), ...fits.filter(t => isGroup(t.part))];
 }
 
 /** Sets for each of a target's exercises, e.g. [4, 3]. */

@@ -1,9 +1,20 @@
 // ─── Core Data Types ────────────────────────────────────────
 
+// 'back' and 'shoulders' are the general values: what workouts and custom
+// exercises saved before the back parts and delts existed still hold, and
+// what an exercise that fits no one part keeps (rotator cuff work, mobility).
+// Never remove or rename a value here: saved workouts carry them.
 export type MuscleGroup =
   | 'chest'
   | 'back'
+  | 'lats'
+  | 'upper_back'
+  | 'lower_back'
+  | 'traps'
   | 'shoulders'
+  | 'front_delts'
+  | 'side_delts'
+  | 'rear_delts'
   | 'biceps'
   | 'triceps'
   | 'forearms'
@@ -14,8 +25,6 @@ export type MuscleGroup =
   | 'abductors'
   | 'calves'
   | 'core'
-  | 'traps'
-  | 'lats'
   | 'full_body'
   | 'cardio';
 
@@ -72,11 +81,17 @@ export interface WorkoutExercise {
   targetId?: string;
 }
 
-/** Body parts for target templates (back includes lats; legs takes any leg part). */
+/**
+ * Body parts for target templates. Back, Shoulders and Legs each take any of
+ * their own parts; the parts can also be asked for by name.
+ */
 export type BodyPart =
-  | 'chest' | 'back' | 'traps' | 'shoulders' | 'legs'
+  | 'chest'
+  | 'back' | 'lats' | 'upper_back' | 'lower_back' | 'traps'
+  | 'shoulders' | 'front_delts' | 'side_delts' | 'rear_delts'
   | 'biceps' | 'triceps' | 'forearms'
-  | 'quads' | 'hamstrings' | 'glutes' | 'adductors' | 'abductors' | 'calves' | 'core';
+  | 'legs' | 'quads' | 'hamstrings' | 'glutes' | 'adductors' | 'abductors' | 'calves'
+  | 'core';
 
 /** "Do N exercises for this body part, S sets each, around R reps." */
 export interface BodyPartTarget {

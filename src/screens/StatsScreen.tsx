@@ -1,1258 +1,544 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  Pressable,
-  TextInput,
-  Dimensions,
-  Alert,
+  View, Text, ScrollView, StyleSheet, Pressable, TextInput, Alert, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Card } from '../components/Card';
-import { MuscleGroupBadge } from '../components/MuscleGroupBadge';
-import { getWorkouts, getPRs, getProfile, getMeasurements, saveMeasurement, deletePR, deletePRsForExercise } from '../utils/storage';
-import { EXERCISE_MAP, MUSCLE_GROUP_LABELS } from '../data/exercises';
+import { BarRow, BarRows, DayGrid, dayGridWeeks, Ink, Segmented, TrendChart } from '../components/Charts';
+import { getMeasurements, getProfile, getWorkouts, saveMeasurement } from '../utils/storage';
+import { formatDuration, formatNumber, generateId } from '../utils/helpers';
+import { DAY_LETTERS } from '../utils/plan';
 import {
-  formatDuration,
-  formatNumber,
-  formatWeight,
-  generateId,
-  getMuscleGroupColor,
-} from '../utils/helpers';
-import Svg, { Polyline, Circle, Line, Text as SvgText } from 'react-native-svg';
-import { Workout, PersonalRecord, BodyMeasurement, MuscleGroup, UserProfile } from '../types';
+  bucketPlan, buckets, buildLifts, byDate, liftProgress, LiftProgress, muscleRows, periodComparedWith,
+  periodFor, periodTitle, RangeKey, RANGES, shortDate, strengthSummary, totalsBetween, trainingDays, weightChange,
+  weightSeries,
+} from '../utils/stats';
+import { BodyMeasurement, UserProfile, Workout } from '../types';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+type Metric = 'sessions' | 'sets' | 'volume';
+const METRICS: { key: Metric; label: string }[] = [
+  { key: 'sessions', label: 'Sessions' },
+  { key: 'sets', label: 'Sets' },
+  { key: 'volume', label: 'Volume' },
+];
+
+/** Shorter names for the row of choices: five have to fit a narrow screen. */
+const RANGE_CHOICES = RANGES.map(r => ({ key: r.key, label: r.key === 'quarter' ? '3 mo' : r.label }));
+
+/** A space a line may not break at: keeps "9 up" in one piece. */
+const NBSP = '\u00A0';
+
+/** How many lifts are listed before "Show all". */
+const FIRST_LIFTS = 6;
+
+const trim = (n: number) => String(Math.round(n * 10) / 10);
+const signed = (n: number) => (n > 0 ? `+${trim(n)}` : trim(n));
+const percent = (n: number) => `${n > 0 ? '+' : ''}${Math.abs(n) < 10 ? trim(n) : Math.round(n)}%`;
+/** A rate: whole when it is, one decimal when small. */
+const rate = (n: number) => (n >= 10 || Number.isInteger(n) ? String(Math.round(n)) : n.toFixed(1));
+
+/**
+ * The largest type size up to `max` at which `text` fits `width` on one line.
+ * Heavy digits run about 0.6 of their size wide; 0.62 leaves a little room.
+ */
+const fitSize = (text: string, width: number, max: number) =>
+  Math.max(16, Math.min(max, Math.floor(width / (0.62 * Math.max(1, text.length)))));
+
+/** "+18 (+15%)", "-3", "Same"; nothing when there is no earlier stretch to measure against. */
+function delta(now: number, before: number | null, fmt: (n: number) => string = n => String(Math.round(n))): string {
+  if (before === null) return '';
+  const diff = now - before;
+  if (Math.abs(diff) < 1e-9) return 'Same';
+  const pct = before > 0 ? ` (${percent((diff / before) * 100)})` : '';
+  return `${diff > 0 ? '+' : '-'}${fmt(Math.abs(diff))}${pct}`;
+}
 
 export function StatsScreen({ navigation }: any) {
-  const [workouts, setWorkouts] = useState<Workout[]>([]);
-  const [prs, setPRs] = useState<PersonalRecord[]>([]);
+  const { width } = useWindowDimensions();
+  const [workouts, setWorkouts] = useState<Workout[] | null>(null);
   const [measurements, setMeasurements] = useState<BodyMeasurement[]>([]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'prs' | 'muscles' | 'weight'>('overview');
+  const [failed, setFailed] = useState<string | null>(null);
+  const [range, setRange] = useState<RangeKey>('month');
+  const [metric, setMetric] = useState<Metric>('sessions');
+  const [allLifts, setAllLifts] = useState(false);
   const [weightInput, setWeightInput] = useState('');
 
   const loadData = useCallback(async () => {
-    const [ws, p, pr, ms] = await Promise.all([getWorkouts(), getProfile(), getPRs(), getMeasurements()]);
-    setWorkouts(ws);
-    setProfile(p);
-    setPRs(pr);
-    setMeasurements(ms);
+    try {
+      const [ws, p, ms] = await Promise.all([getWorkouts(), getProfile(), getMeasurements()]);
+      setWorkouts(ws);
+      setProfile(p);
+      setMeasurements(ms);
+      setFailed(null);
+    } catch (e: any) {
+      setFailed(e?.message ?? "Couldn't read your saved workouts.");
+    }
   }, []);
 
   useEffect(() => {
     loadData();
-    const unsub = navigation?.addListener?.('focus', loadData);
-    return unsub;
+    return navigation?.addListener?.('focus', loadData);
   }, [loadData, navigation]);
 
   const unit = profile?.weightUnit ?? 'lbs';
+  const startOfWeek = profile?.startOfWeek ?? 1;
+  const goal = profile?.weeklyGoal ?? 3;
+  const all = workouts ?? [];
 
-  // Calculate weekly volume data (last 8 weeks)
-  const weeklyVolume = getWeeklyData(workouts, 8);
-  const maxVolume = Math.max(...weeklyVolume.map(w => w.volume), 1);
+  const lifts = useMemo(() => buildLifts(all), [workouts]);
 
-  // New charts: muscle volume, top lifts, frequency heatmap
-  const muscleVolumeWeeks = getMuscleVolumeByWeek(workouts, 8);
-  const top1RMTrends = getTop1RMTrends(workouts, 5);
-  const frequencyHeatmap = getFrequencyHeatmap(workouts, 16);
+  const view = useMemo(() => {
+    const period = periodFor(range, all);
+    const totals = totalsBetween(all, period.start, period.end);
+    // Totals are only set against the stretch before when the log covers that stretch.
+    const before = period.comparable && period.prevStart ? totalsBetween(all, period.prevStart, period.start) : null;
+    const progress = liftProgress(lifts, period);
+    const plan = bucketPlan(period, startOfWeek);
+    return {
+      period,
+      totals,
+      before,
+      progress,
+      strength: strengthSummary(progress),
+      plan,
+      buckets: buckets(all, plan.unit, plan.count, startOfWeek),
+      muscles: muscleRows(all, period),
+    };
+  }, [workouts, lifts, range, startOfWeek]);
 
-  // Muscle group distribution
-  const muscleDistribution = getMuscleDistribution(workouts);
+  const contentWidth = width - Spacing.md * 2;
+  // As many weeks of the days-trained grid as the screen has room for.
+  const gridWeeks = dayGridWeeks(contentWidth);
+  const days = useMemo(() => trainingDays(all, gridWeeks, startOfWeek), [workouts, gridWeeks, startOfWeek]);
+  const weights = useMemo(() => weightSeries(measurements), [measurements]);
+  const weight = useMemo(() => weightChange(weights, view.period), [weights, view.period]);
 
-  // Total stats
-  const totalVolume = workouts.reduce((s, w) => s + w.totalVolume, 0);
-  const totalSets = workouts.reduce((s, w) => s + w.totalSets, 0);
-  const totalDuration = workouts.reduce((s, w) => s + w.duration, 0);
-  const avgDuration = workouts.length > 0 ? totalDuration / workouts.length : 0;
+  const { period, totals, before, progress, strength, plan, muscles } = view;
+  const weeksInPeriod = period.loggedDays / 7;
+  const first = byDate(all)[0];
+  // Half the page, less the tile's own padding and the frame around the four.
+  const tileWidth = contentWidth / 2 - (Spacing.sm + 4) * 2 - 2;
 
-  // Best PRs grouped by exercise
-  const prsByExercise = groupPRsByExercise(prs);
+  const logWeight = async () => {
+    const val = parseFloat(weightInput);
+    if (!val || val <= 0) {
+      Alert.alert('Invalid', 'Enter a valid weight.');
+      return;
+    }
+    await saveMeasurement({ id: generateId(), date: new Date().toISOString(), weight: val });
+    setWeightInput('');
+    loadData();
+  };
+
+  // ── Week by week (or month by month) ──
+  const bucketValue = (b: (typeof view.buckets)[number]) =>
+    metric === 'sessions' ? b.sessions : metric === 'sets' ? b.sets : b.volume;
+  const bucketRows: BarRow[] = view.buckets.map(b => ({
+    key: String(b.start.getTime()),
+    label: b.label,
+    value: bucketValue(b),
+    text: metric === 'volume' ? formatNumber(b.volume) : String(bucketValue(b)),
+    hollow: b.current,
+  }));
+  const weekly = plan.unit === 'week';
+  const goalWeeks = view.buckets.filter(b => b.sessions >= goal).length;
+  const currentName = plan.unit === 'week' ? 'this week' : plan.unit === 'month' ? 'this month' : plan.unit === 'quarter' ? 'this quarter' : 'this year';
+
+  // ── Sets per muscle, as a weekly rate so every period reads on the same scale ──
+  const muscleBars: BarRow[] = muscles.map(m => {
+    const perWeek = m.sets / weeksInPeriod;
+    return {
+      key: m.key,
+      label: m.label,
+      value: perWeek,
+      text: m.sets === 0 ? '0' : rate(Math.round(perWeek * 10) / 10),
+      strong: !m.part,
+      indent: m.part,
+    };
+  });
+
+  const daysDone = days.flat().filter(d => !d.future);
+  const dayLetters = Array.from({ length: 7 }, (_, i) => DAY_LETTERS[(startOfWeek + i) % 7]);
+  const shownLifts = allLifts ? progress : progress.slice(0, FIRST_LIFTS);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      {/* The one choice on this page stays in reach; everything under it scrolls. */}
       <View style={styles.header}>
-        <Text style={styles.title}>Analytics</Text>
+        <Segmented options={RANGE_CHOICES} value={range} onChange={setRange} />
       </View>
 
-      {/* Tabs */}
-      <View style={styles.tabs}>
-        {(['overview', 'prs', 'muscles', 'weight'] as const).map(tab => (
-          <Pressable
-            key={tab}
-            onPress={() => setActiveTab(tab)}
-            style={[styles.tab, activeTab === tab && styles.tabActive]}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                activeTab === tab && styles.tabTextActive,
-              ]}
-            >
-              {tab === 'prs' ? 'PRs' : tab.charAt(0).toUpperCase() + tab.slice(1)}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <ScrollView contentContainerStyle={styles.content}>
-        {activeTab === 'overview' && (
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {failed ? (
+          <Text style={styles.note}>{failed}</Text>
+        ) : workouts === null ? null : (
           <>
-            {/* Summary Cards */}
-            <View style={styles.grid}>
-              <SummaryCard
-                icon="barbell-outline"
-                label="Total Workouts"
-                value={String(workouts.length)}
-                color={Colors.primary}
+            {/* What is being looked at */}
+            <View style={styles.periodHead}>
+              <Text style={styles.periodTitle}>{periodTitle(period)}</Text>
+              <Text style={styles.note}>
+                {!first
+                  ? 'No workouts yet. Finish one and your progress shows here.'
+                  : period.comparable
+                  ? `Changes are against ${periodComparedWith(period)}.`
+                  : period.prevStart
+                  ? `Your log starts ${shortDate(first.startTime, true)}: too recent to compare with ${periodComparedWith(period)}.`
+                  : `Since ${shortDate(period.start, true)}.`}
+              </Text>
+            </View>
+
+            {/* The four numbers */}
+            <View style={styles.tiles}>
+              <Tile
+                width={tileWidth}
+                label="Sessions"
+                value={String(totals.sessions)}
+                change={delta(totals.sessions, before ? before.sessions : null)}
+                note={period.key === 'week' ? `Goal: ${goal}` : `${rate(Math.round((totals.sessions / weeksInPeriod) * 10) / 10)} a week · goal ${goal}`}
+                style={[styles.tileLeft, styles.tileTop]}
               />
-              <SummaryCard
-                icon="fitness-outline"
-                label="Total Volume"
-                value={formatNumber(totalVolume)}
-                subtitle={unit}
-                color={Colors.accent}
+              <Tile
+                width={tileWidth}
+                label="Sets"
+                value={String(totals.sets)}
+                change={delta(totals.sets, before ? before.sets : null)}
+                note={totals.sessions > 0 ? `${rate(Math.round((totals.sets / totals.sessions) * 10) / 10)} a session` : undefined}
+                style={styles.tileTop}
               />
-              <SummaryCard
-                icon="layers-outline"
-                label="Total Sets"
-                value={formatNumber(totalSets)}
-                color={Colors.warning}
+              <Tile
+                width={tileWidth}
+                label={`Volume (${unit})`}
+                value={formatNumber(totals.volume)}
+                change={delta(totals.volume, before ? before.volume : null, formatNumber)}
+                note="weight × reps"
+                style={styles.tileLeft}
               />
-              <SummaryCard
-                icon="time-outline"
-                label="Avg Duration"
-                value={formatDuration(avgDuration)}
-                color={Colors.cardio}
+              <Tile
+                width={tileWidth}
+                label="Time"
+                value={formatDuration(totals.minutes)}
+                change={delta(totals.minutes, before ? before.minutes : null, formatDuration)}
+                note={totals.sessions > 0 ? `${formatDuration(totals.minutes / totals.sessions)} a session` : undefined}
               />
             </View>
 
-            {/* Volume Chart */}
-            <Card style={styles.chartCard}>
-              <Text style={styles.chartTitle}>Weekly Volume ({unit})</Text>
-              <View style={styles.chart}>
-                {weeklyVolume.map((w, i) => (
-                  <View key={i} style={styles.barContainer}>
-                    <Text style={styles.barValueLabel}>
-                      {w.volume > 0 ? formatNumber(w.volume) : ''}
-                    </Text>
-                    <View style={styles.barWrapper}>
-                      <LinearGradient
-                        colors={[...Colors.gradientPrimary]}
-                        style={[
-                          styles.bar,
-                          {
-                            height: `${Math.max((w.volume / maxVolume) * 100, 2)}%`,
-                          },
-                        ]}
-                      />
-                    </View>
-                    <Text style={styles.barLabel}>{w.label}</Text>
-                  </View>
-                ))}
+            {/* Strength */}
+            <View style={styles.section}>
+              <View style={styles.sectionHead}>
+                <Text style={styles.sectionTitle}>Strength</Text>
+                <Text style={styles.sectionAside}>estimated 1RM</Text>
               </View>
-            </Card>
-
-            {/* Workout Frequency Chart */}
-            <Card style={styles.chartCard}>
-              <Text style={styles.chartTitle}>Workouts per Week</Text>
-              <View style={styles.chart}>
-                {weeklyVolume.map((w, i) => {
-                  const maxCount = Math.max(...weeklyVolume.map(x => x.count), 1);
-                  return (
-                    <View key={i} style={styles.barContainer}>
-                      <Text style={styles.barValueLabel}>
-                        {w.count > 0 ? w.count : ''}
-                      </Text>
-                      <View style={styles.barWrapper}>
-                        <LinearGradient
-                          colors={[...Colors.gradientAccent]}
-                          style={[
-                            styles.bar,
-                            {
-                              height: `${Math.max((w.count / maxCount) * 100, 2)}%`,
-                            },
-                          ]}
-                        />
-                      </View>
-                      <Text style={styles.barLabel}>{w.label}</Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </Card>
-
-            {/* Muscle Volume Stacked Chart */}
-            <Card style={styles.chartCard}>
-              <Text style={styles.chartTitle}>Volume by Muscle Group ({unit})</Text>
-              <Text style={styles.chartSubtitle}>Last 8 weeks · stacked</Text>
-              <MuscleVolumeChart weeks={muscleVolumeWeeks} />
-              <View style={styles.legend}>
-                {MUSCLE_BUCKETS.map(b => (
-                  <View key={b.label} style={styles.legendItem}>
-                    <View style={[styles.legendSwatch, { backgroundColor: muscleColor(b.label) }]} />
-                    <Text style={styles.legendText}>{b.label}</Text>
-                  </View>
-                ))}
-              </View>
-            </Card>
-
-            {/* Top Lifts 1RM Trend */}
-            {top1RMTrends.length > 0 && (
-              <Card style={styles.chartCard}>
-                <Text style={styles.chartTitle}>Estimated 1RM Trends</Text>
-                <Text style={styles.chartSubtitle}>Top {top1RMTrends.length} most-trained lifts</Text>
-                <Top1RMChart trends={top1RMTrends} />
-                <View style={styles.legend}>
-                  {top1RMTrends.map((t, i) => (
-                    <View key={t.exerciseId} style={styles.legendItem}>
-                      <View style={[styles.legendSwatch, { backgroundColor: liftColor(i) }]} />
-                      <Text style={styles.legendText} numberOfLines={1}>{t.exerciseName}</Text>
-                    </View>
-                  ))}
-                </View>
-              </Card>
-            )}
-
-            {/* Workout Frequency Heatmap */}
-            <Card style={styles.chartCard}>
-              <Text style={styles.chartTitle}>Workout Activity</Text>
-              <Text style={styles.chartSubtitle}>Last 16 weeks</Text>
-              <FrequencyHeatmap columns={frequencyHeatmap} />
-            </Card>
-          </>
-        )}
-
-        {activeTab === 'prs' && (
-          <>
-            {prsByExercise.length === 0 ? (
-              <View style={styles.empty}>
-                <Ionicons name="trophy-outline" size={64} color={Colors.textTertiary} />
-                <Text style={styles.emptyTitle}>No PRs yet</Text>
-                <Text style={styles.emptySubtitle}>
-                  Complete workouts to start tracking personal records
+              {progress.length === 0 ? (
+                <Text style={styles.note}>
+                  {all.length === 0 ? 'Nothing logged yet.' : `No lifts logged in the ${periodTitle(period).toLowerCase()}.`}
                 </Text>
-              </View>
-            ) : (
-              prsByExercise.map(group => (
-                <Pressable
-                  key={group.exerciseId}
-                  onLongPress={() => {
-                    Alert.alert(
-                      'Delete PR?',
-                      `Remove personal record for ${group.exerciseName}?`,
-                      [
-                        { text: 'Cancel', style: 'cancel' },
-                        {
-                          text: 'Delete',
-                          style: 'destructive',
-                          onPress: async () => {
-                            await deletePRsForExercise(group.exerciseId);
-                            loadData();
-                          },
-                        },
-                      ]
-                    );
-                  }}
-                >
-                  <Card style={styles.prCard}>
-                    {/* Top row: exercise name */}
-                    <Text style={styles.prExercise}>{group.exerciseName}</Text>
-
-                    {/* Big E1RM display */}
-                    <View style={styles.prE1RMRow}>
-                      <View style={styles.prE1RMBadge}>
-                        <Ionicons name="trophy" size={22} color="#000000" />
+              ) : (
+                <>
+                  {strength.avgPct !== null ? (
+                    <>
+                      <View style={styles.strengthHead}>
+                        <Text style={styles.strengthValue}>{percent(strength.avgPct)}</Text>
+                        <Text style={styles.strengthLabel}>average{'\n'}change</Text>
                       </View>
-                      <View style={styles.prE1RMInfo}>
-                        <Text style={styles.prE1RMValue}>
-                          {formatWeight(Math.round(group.bestE1RM!), unit)}
-                        </Text>
-                        <Text style={styles.prE1RMLabel}>Estimated 1RM</Text>
-                      </View>
-                    </View>
-
-                    {/* Details row */}
-                    <View style={styles.prBottomRow}>
-                      {group.setWeight && group.setReps ? (
-                        <View style={styles.prDetailChip}>
-                          <Ionicons name="barbell-outline" size={12} color={Colors.textSecondary} />
-                          <Text style={styles.prDetailText}>
-                            {group.setWeight}{unit} × {group.setReps}
-                          </Text>
-                        </View>
-                      ) : null}
-                      {group.date ? (
-                        <View style={styles.prDetailChip}>
-                          <Ionicons name="calendar-outline" size={12} color={Colors.textSecondary} />
-                          <Text style={styles.prDetailText}>
-                            {new Date(group.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-                  </Card>
-                </Pressable>
-              ))
-            )}
-          </>
-        )}
-
-        {activeTab === 'muscles' && (
-          <>
-            <Card style={styles.chartCard}>
-              <Text style={styles.chartTitle}>Muscle Group Distribution</Text>
-              <View style={styles.muscleList}>
-                {muscleDistribution.map(m => (
-                  <View key={m.muscle} style={styles.muscleRow}>
-                    <MuscleGroupBadge muscle={m.muscle} size="md" />
-                    <View style={styles.muscleBar}>
-                      <View
-                        style={[
-                          styles.muscleBarFill,
-                          {
-                            width: `${m.percentage}%`,
-                            backgroundColor: getMuscleGroupColor(m.muscle),
-                          },
-                        ]}
-                      />
-                    </View>
-                    <Text style={styles.musclePercent}>
-                      {Math.round(m.percentage)}%
+                      <Text style={styles.strengthText}>
+                        {strength.compared} lift{strength.compared === 1 ? '' : 's'}:{' '}
+                        {[
+                          strength.up > 0 && `${strength.up} up`,
+                          strength.same > 0 && `${strength.same} same`,
+                          strength.down > 0 && `${strength.down} down`,
+                          strength.records > 0 && `${strength.records} record${strength.records === 1 ? '' : 's'}`,
+                        ].filter(Boolean).map(s => (s as string).replace(' ', NBSP)).join(' · ')}
+                      </Text>
+                    </>
+                  ) : (
+                    <Text style={styles.note}>
+                      {period.prevStart
+                        ? 'Nothing earlier to measure these against yet.'
+                        : 'One session each so far: change shows from the second.'}
                     </Text>
-                    <Text style={styles.muscleSets}>{m.sets} sets</Text>
-                  </View>
-                ))}
-              </View>
-            </Card>
-          </>
-        )}
+                  )}
+                  <Text style={styles.caption}>
+                    {period.prevStart
+                      ? `Each lift's best of the ${periodTitle(period).toLowerCase()} against its best of ${periodComparedWith(period)}, or its last session before then.`
+                      : 'Latest session against the first, for each lift.'}
+                  </Text>
 
-        {activeTab === 'weight' && (
-          <>
-            {/* Quick Log */}
-            <Card style={styles.chartCard}>
-              <Text style={styles.chartTitle}>Log Body Weight</Text>
-              <View style={weightStyles.logRow}>
+                  <View style={styles.liftList}>
+                    {shownLifts.map(row => (
+                      <LiftRow
+                        key={row.lift.exerciseId}
+                        row={row}
+                        unit={unit}
+                        hasBefore={!!period.prevStart}
+                        onPress={() => navigation.navigate('ExerciseHistory', {
+                          exerciseId: row.lift.exerciseId,
+                          exerciseName: row.lift.name,
+                        })}
+                      />
+                    ))}
+                  </View>
+                  {progress.length > shownLifts.length && (
+                    <Pressable onPress={() => setAllLifts(true)} style={styles.moreBtn}>
+                      <Text style={styles.moreText}>Show all {progress.length} lifts</Text>
+                    </Pressable>
+                  )}
+                </>
+              )}
+            </View>
+
+            {/* Week by week */}
+            <View style={styles.section}>
+              <View style={styles.sectionHead}>
+                <Text style={styles.sectionTitle}>{plan.title}</Text>
+                <View style={styles.metricPick}>
+                  <Segmented options={METRICS} value={metric} onChange={setMetric} small />
+                </View>
+              </View>
+              <BarRows
+                rows={bucketRows}
+                labelWidth={plan.unit === 'quarter' ? 92 : 58}
+                textWidth={metric === 'volume' ? 52 : 30}
+                mark={weekly && metric === 'sessions' ? goal : undefined}
+              />
+              <Text style={styles.caption}>
+                The outlined bar is {currentName}, so far.
+                {weekly && metric === 'sessions'
+                  ? ` The notch is your goal of ${goal} a week: met in ${goalWeeks} of these ${view.buckets.length} weeks.`
+                  : metric === 'volume' ? ` Volume in ${unit}.` : ''}
+              </Text>
+            </View>
+
+            {/* Days trained */}
+            <View style={styles.section}>
+              <View style={styles.sectionHead}>
+                <Text style={styles.sectionTitle}>Days trained</Text>
+                <Text style={styles.sectionAside}>last {gridWeeks} weeks</Text>
+              </View>
+              <DayGrid weeks={days} dayLetters={dayLetters} />
+              <Text style={styles.caption}>
+                A square is a day you trained: {daysDone.filter(d => d.trained).length} of the last {daysDone.length} days.
+              </Text>
+            </View>
+
+            {/* Sets per muscle */}
+            <View style={styles.section}>
+              <View style={styles.sectionHead}>
+                <Text style={styles.sectionTitle}>Sets per muscle</Text>
+                <Text style={styles.sectionAside}>{period.key === 'week' ? 'last 7 days' : 'a week'}</Text>
+              </View>
+              <BarRows rows={muscleBars} labelWidth={104} textWidth={36} />
+              <Text style={styles.caption}>
+                Working sets{period.key === 'week' ? '' : ', averaged per week'}. Each exercise counts for the muscle it mainly trains.
+              </Text>
+            </View>
+
+            {/* Body weight */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Body weight</Text>
+              {weight.latest ? (
+                <View style={styles.weightHead}>
+                  <Text style={styles.weightValue}>{trim(weight.latest.weight)} {unit}</Text>
+                  <Text style={styles.note}>
+                    on {shortDate(weight.latest.date, true)}
+                    {weight.diff !== null && weight.from
+                      ? `\n${weight.diff === 0 ? 'Same as' : `${signed(weight.diff)} ${unit} since`} ${shortDate(weight.from.date, true)}`
+                      : ''}
+                  </Text>
+                </View>
+              ) : (
+                <Text style={[styles.note, { marginTop: Spacing.sm }]}>No weigh-ins yet.</Text>
+              )}
+              {weight.points.length >= 2 && (
+                <TrendChart
+                  points={weight.points.map(p => ({ time: p.time, value: p.weight }))}
+                  width={contentWidth}
+                  height={170}
+                />
+              )}
+              <View style={styles.logRow}>
                 <TextInput
-                  style={weightStyles.logInput}
+                  style={styles.logInput}
                   value={weightInput}
                   onChangeText={t => setWeightInput(t.replace(/[^0-9.]/g, ''))}
                   keyboardType="numeric"
-                  placeholder={`Weight (${unit})`}
-                  placeholderTextColor={Colors.textTertiary}
+                  placeholder={`Today's weight (${unit})`}
+                  placeholderTextColor={Ink.rule}
                 />
-                <Pressable
-                  onPress={async () => {
-                    const val = parseFloat(weightInput);
-                    if (!val || val <= 0) {
-                      Alert.alert('Invalid', 'Enter a valid weight.');
-                      return;
-                    }
-                    await saveMeasurement({
-                      id: generateId(),
-                      date: new Date().toISOString(),
-                      weight: val,
-                    });
-                    setWeightInput('');
-                    loadData();
-                  }}
-                  style={weightStyles.logBtn}
-                >
-                  <Text style={weightStyles.logBtnText}>Log</Text>
+                <Pressable onPress={logWeight} style={styles.logBtn}>
+                  <Text style={styles.logBtnText}>Log</Text>
                 </Pressable>
               </View>
-            </Card>
+              {weights.slice(-5).reverse().map(p => (
+                <View key={p.id} style={styles.weighRow}>
+                  <Text style={styles.weighDate}>{shortDate(p.date, true)}</Text>
+                  <Text style={styles.weighValue}>{trim(p.weight)} {unit}</Text>
+                </View>
+              ))}
+            </View>
 
-            {/* Weight Chart */}
-            {(() => {
-              const weightEntries = measurements
-                .filter(m => m.weight && m.weight > 0)
-                .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-
-              if (weightEntries.length < 2) {
-                return (
-                  <View style={styles.empty}>
-                    <Ionicons name="scale-outline" size={64} color={Colors.textTertiary} />
-                    <Text style={styles.emptyTitle}>Not enough data</Text>
-                    <Text style={styles.emptySubtitle}>
-                      Log at least 2 weigh-ins to see your trend
-                    </Text>
-                  </View>
-                );
-              }
-
-              const weights = weightEntries.map(m => m.weight!);
-              const minW = Math.min(...weights);
-              const maxW = Math.max(...weights);
-              const range = maxW - minW || 1;
-              const chartW = SCREEN_WIDTH - Spacing.md * 2 - Spacing.lg * 2;
-              const chartH = 180;
-              const padT = 20;
-              const padB = 30;
-              const graphH = chartH - padT - padB;
-
-              const points = weightEntries.map((m, i) => {
-                const x = weightEntries.length === 1 ? chartW / 2 :
-                  (i / (weightEntries.length - 1)) * chartW;
-                const y = padT + graphH - ((m.weight! - minW) / range) * graphH;
-                return { x, y, weight: m.weight!, date: m.date };
-              });
-
-              const polyPoints = points.map(p => `${p.x},${p.y}`).join(' ');
-
-              const latest = weights[weights.length - 1];
-              const first = weights[0];
-              const change = latest - first;
-              const changePercent = ((change / first) * 100).toFixed(1);
-
-              return (
-                <>
-                  {/* Summary */}
-                  <View style={styles.grid}>
-                    <SummaryCard
-                      icon="scale-outline"
-                      label="Current"
-                      value={String(latest)}
-                      subtitle={unit}
-                      color={Colors.primary}
-                    />
-                    <SummaryCard
-                      icon="trending-up"
-                      label="Change"
-                      value={`${change > 0 ? '+' : ''}${change.toFixed(1)}`}
-                      subtitle={`${changePercent}%`}
-                      color={change > 0 ? Colors.warning : Colors.accent}
-                    />
-                  </View>
-
-                  {/* Graph */}
-                  <Card style={styles.chartCard}>
-                    <Text style={styles.chartTitle}>Weight Trend</Text>
-                    <Svg width={chartW} height={chartH}>
-                      {/* Grid lines */}
-                      {[0, 0.25, 0.5, 0.75, 1].map(frac => {
-                        const y = padT + graphH - frac * graphH;
-                        const val = (minW + frac * range).toFixed(1);
-                        return (
-                          <React.Fragment key={frac}>
-                            <Line x1={0} y1={y} x2={chartW} y2={y} stroke={Colors.border} strokeWidth={1} />
-                            <SvgText x={0} y={y - 4} fill={Colors.textTertiary} fontSize={10}>
-                              {val}
-                            </SvgText>
-                          </React.Fragment>
-                        );
-                      })}
-                      <Polyline
-                        points={polyPoints}
-                        fill="none"
-                        stroke={Colors.primary}
-                        strokeWidth={2.5}
-                        strokeLinejoin="round"
-                      />
-                      {points.map((p, i) => (
-                        <Circle
-                          key={i}
-                          cx={p.x}
-                          cy={p.y}
-                          r={4}
-                          fill={Colors.primary}
-                          stroke={Colors.bg}
-                          strokeWidth={2}
-                        />
-                      ))}
-                      {/* Date labels for first and last */}
-                      {points.length > 0 && (
-                        <>
-                          <SvgText x={0} y={chartH - 4} fill={Colors.textTertiary} fontSize={10}>
-                            {new Date(points[0].date).toLocaleDateString('en-GB', { month: 'short', day: 'numeric' })}
-                          </SvgText>
-                          <SvgText x={chartW} y={chartH - 4} fill={Colors.textTertiary} fontSize={10} textAnchor="end">
-                            {new Date(points[points.length - 1].date).toLocaleDateString('en-GB', { month: 'short', day: 'numeric' })}
-                          </SvgText>
-                        </>
-                      )}
-                    </Svg>
-                  </Card>
-
-                  {/* History */}
-                  <Card style={styles.chartCard}>
-                    <Text style={styles.chartTitle}>History</Text>
-                    {weightEntries.slice().reverse().slice(0, 20).map(m => (
-                      <View key={m.id} style={weightStyles.histRow}>
-                        <Text style={weightStyles.histDate}>
-                          {new Date(m.date).toLocaleDateString('en-GB', {
-                            month: 'short', day: 'numeric', year: 'numeric',
-                          })}
-                        </Text>
-                        <Text style={weightStyles.histWeight}>
-                          {m.weight} {unit}
-                        </Text>
-                      </View>
-                    ))}
-                  </Card>
-                </>
-              );
-            })()}
+            {first && period.key !== 'all' && new Date(first.startTime).getTime() < period.start.getTime() && (
+              <Text style={styles.footnote}>
+                Training logged since {shortDate(first.startTime, true)}. Choose All for the whole of it.
+              </Text>
+            )}
           </>
         )}
-
         <View style={{ height: 100 }} />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function SummaryCard({
-  icon,
-  label,
-  value,
-  subtitle,
-  color,
-}: {
-  icon: string;
+function Tile({ width, label, value, change, note, style }: {
+  /** Room for the text inside the tile. */
+  width: number;
   label: string;
   value: string;
-  subtitle?: string;
-  color: string;
+  /** Against the stretch before; empty when there is none. */
+  change: string;
+  note?: string;
+  style?: any;
 }) {
   return (
-    <View style={[sumStyles.card, { borderColor: color + '33' }]}>
-      <Ionicons name={icon as any} size={24} color={color} />
-      <Text style={[sumStyles.value, { color }]}>
+    <View style={[styles.tile, style]}>
+      <Text style={styles.tileLabel} numberOfLines={1}>{label}</Text>
+      <Text style={[styles.tileValue, { fontSize: fitSize(value, width, 30) }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
-        {subtitle && <Text style={sumStyles.subtitle}> {subtitle}</Text>}
       </Text>
-      <Text style={sumStyles.label}>{label}</Text>
+      {change ? <Text style={styles.tileChange} numberOfLines={1} adjustsFontSizeToFit>{change}</Text> : null}
+      {note ? <Text style={styles.tileNote} numberOfLines={1} adjustsFontSizeToFit>{note}</Text> : null}
     </View>
   );
 }
 
-// Helpers
-function getWeeklyData(workouts: Workout[], weeks: number) {
-  const result = [];
-  const now = new Date();
-
-  for (let i = weeks - 1; i >= 0; i--) {
-    const weekStart = new Date(now);
-    weekStart.setDate(now.getDate() - now.getDay() - i * 7);
-    weekStart.setHours(0, 0, 0, 0);
-    const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekStart.getDate() + 7);
-
-    const weekWorkouts = workouts.filter(w => {
-      const d = new Date(w.startTime);
-      return d >= weekStart && d < weekEnd;
-    });
-
-    // Show date range like "3/9" (month/day of week start)
-    const label = `${weekStart.getMonth() + 1}/${weekStart.getDate()}`;
-
-    result.push({
-      label,
-      volume: weekWorkouts.reduce((s, w) => s + w.totalVolume, 0),
-      count: weekWorkouts.length,
-    });
-  }
-
-  return result;
-}
-
-function getMuscleDistribution(workouts: Workout[]) {
-  const counts: Record<string, number> = {};
-  let total = 0;
-
-  workouts.forEach(w => {
-    w.exercises.forEach(e => {
-      const muscle = e.exercise.primaryMuscle;
-      const sets = e.sets.filter(s => s.completed && !s.isWarmup).length;
-      counts[muscle] = (counts[muscle] || 0) + sets;
-      total += sets;
-    });
-  });
-
-  return Object.entries(counts)
-    .map(([muscle, sets]) => ({
-      muscle: muscle as MuscleGroup,
-      sets,
-      percentage: total > 0 ? (sets / total) * 100 : 0,
-    }))
-    .sort((a, b) => b.sets - a.sets);
-}
-
-// Top-level muscle group categories that the heatmap groups into
-const MUSCLE_BUCKETS: { label: string; matches: MuscleGroup[] }[] = [
-  { label: 'Chest', matches: ['chest'] },
-  { label: 'Back', matches: ['back', 'lats', 'traps'] },
-  { label: 'Legs', matches: ['quads', 'hamstrings', 'glutes', 'adductors', 'abductors', 'calves'] },
-  { label: 'Shoulders', matches: ['shoulders'] },
-  { label: 'Arms', matches: ['biceps', 'triceps', 'forearms'] },
-  { label: 'Core', matches: ['core'] },
-];
-
-function bucketForMuscle(m: MuscleGroup): string | null {
-  for (const b of MUSCLE_BUCKETS) {
-    if (b.matches.includes(m)) return b.label;
-  }
-  return null;
-}
-
-// Weekly volume by muscle group bucket (last N weeks)
-function getMuscleVolumeByWeek(workouts: Workout[], weeks: number) {
-  const now = new Date();
-  const result: { label: string; byMuscle: Record<string, number>; total: number }[] = [];
-
-  for (let i = weeks - 1; i >= 0; i--) {
-    const weekStart = new Date(now);
-    weekStart.setDate(now.getDate() - now.getDay() - i * 7);
-    weekStart.setHours(0, 0, 0, 0);
-    const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekStart.getDate() + 7);
-
-    const weekWorkouts = workouts.filter(w => {
-      const d = new Date(w.startTime);
-      return d >= weekStart && d < weekEnd;
-    });
-
-    const byMuscle: Record<string, number> = {};
-    let total = 0;
-    weekWorkouts.forEach(w => {
-      w.exercises.forEach(e => {
-        const bucket = bucketForMuscle(e.exercise.primaryMuscle) || 'Other';
-        const vol = e.sets
-          .filter(s => s.completed && !s.isWarmup)
-          .reduce((sum, s) => sum + Math.abs(s.weight) * s.reps, 0);
-        byMuscle[bucket] = (byMuscle[bucket] || 0) + vol;
-        total += vol;
-      });
-    });
-
-    result.push({
-      label: `${weekStart.getMonth() + 1}/${weekStart.getDate()}`,
-      byMuscle,
-      total,
-    });
-  }
-  return result;
-}
-
-// E1RM trend over time for top N most-frequent exercises
-function getTop1RMTrends(workouts: Workout[], n: number) {
-  // Count frequency of each exercise across all workouts
-  const freq: Record<string, number> = {};
-  workouts.forEach(w => {
-    const seenInWorkout = new Set<string>();
-    w.exercises.forEach(e => {
-      if (!seenInWorkout.has(e.exerciseId)) {
-        freq[e.exerciseId] = (freq[e.exerciseId] || 0) + 1;
-        seenInWorkout.add(e.exerciseId);
-      }
-    });
-  });
-
-  const topIds = Object.entries(freq)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, n)
-    .map(([id]) => id);
-
-  // For each top exercise, compute best E1RM per workout
-  const sorted = [...workouts].sort(
-    (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
-  );
-
-  const trends = topIds.map(eid => {
-    const points: { date: string; e1rm: number }[] = [];
-    let exerciseName = '';
-    sorted.forEach(w => {
-      w.exercises.forEach(e => {
-        if (e.exerciseId !== eid) return;
-        if (!exerciseName) exerciseName = e.exercise?.name || EXERCISE_MAP.get(eid)?.name || eid;
-        let bestE1RM = 0;
-        e.sets.forEach(s => {
-          if (s.completed && !s.isWarmup && s.weight !== 0 && s.reps > 0) {
-            const repsForCalc = Math.min(s.reps, 12);
-            const e1rm = s.weight * (1 + repsForCalc / 30);
-            if (e1rm > bestE1RM) bestE1RM = e1rm;
-          }
-        });
-        if (bestE1RM > 0) {
-          points.push({ date: w.startTime, e1rm: Math.round(bestE1RM * 10) / 10 });
-        }
-      });
-    });
-    return { exerciseId: eid, exerciseName, points };
-  }).filter(t => t.points.length >= 2);
-
-  return trends;
-}
-
-// Workout frequency: 7 rows (days of week) x weeks columns of booleans
-function getFrequencyHeatmap(workouts: Workout[], weeks: number) {
-  const now = new Date();
-  const todayStr = now.toISOString().split('T')[0];
-
-  // Workout dates as set of YYYY-MM-DD strings
-  const workoutDates = new Set(
-    workouts.map(w => new Date(w.startTime).toISOString().split('T')[0])
-  );
-
-  // Build columns from oldest to newest
-  const columns: { dates: string[]; activity: boolean[] }[] = [];
-  for (let w = weeks - 1; w >= 0; w--) {
-    const weekStart = new Date(now);
-    weekStart.setDate(now.getDate() - now.getDay() - w * 7);
-    weekStart.setHours(0, 0, 0, 0);
-
-    const dates: string[] = [];
-    const activity: boolean[] = [];
-    for (let d = 0; d < 7; d++) {
-      const day = new Date(weekStart);
-      day.setDate(weekStart.getDate() + d);
-      const ds = day.toISOString().split('T')[0];
-      dates.push(ds);
-      // Don't show future days as available
-      activity.push(day <= now && workoutDates.has(ds));
-    }
-    columns.push({ dates, activity });
-  }
-  return columns;
-}
-
-// Monochrome color palette for muscle groups (e-ink friendly grayscale)
-const MUSCLE_COLORS: Record<string, string> = {
-  Chest: '#FFFFFF',
-  Back: '#CCCCCC',
-  Legs: '#999999',
-  Shoulders: '#777777',
-  Arms: '#555555',
-  Core: '#333333',
-  Other: '#222222',
-};
-function muscleColor(label: string): string {
-  return MUSCLE_COLORS[label] ?? '#666666';
-}
-
-// Different shades for top lifts trend lines
-const LIFT_SHADES = ['#FFFFFF', '#CCCCCC', '#999999', '#777777', '#555555'];
-function liftColor(idx: number): string {
-  return LIFT_SHADES[idx % LIFT_SHADES.length];
-}
-
-function MuscleVolumeChart({ weeks }: { weeks: { label: string; byMuscle: Record<string, number>; total: number }[] }) {
-  const maxTotal = Math.max(...weeks.map(w => w.total), 1);
-  const buckets = [...MUSCLE_BUCKETS.map(b => b.label), 'Other'];
-
+function LiftRow({ row, unit, hasBefore, onPress }: {
+  row: LiftProgress;
+  unit: string;
+  /** False for all time, where a lone session has nothing to compare with. */
+  hasBefore: boolean;
+  onPress: () => void;
+}) {
+  const byWeight = row.lift.mode === 'weight';
+  const amount = byWeight ? `${trim(row.now)} ${unit}` : `${trim(row.now)} ${row.now === 1 ? 'rep' : 'reps'}`;
   return (
-    <View style={styles.chart}>
-      {weeks.map((w, i) => {
-        const heightPct = (w.total / maxTotal) * 100;
-        return (
-          <View key={i} style={styles.barContainer}>
-            <Text style={styles.barValueLabel}>
-              {w.total > 0 ? formatNumber(w.total) : ''}
-            </Text>
-            <View style={styles.barWrapper}>
-              <View style={[styles.stackedBar, { height: `${Math.max(heightPct, 2)}%` }]}>
-                {buckets.map(label => {
-                  const v = w.byMuscle[label] || 0;
-                  if (v <= 0) return null;
-                  const pct = (v / w.total) * 100;
-                  return (
-                    <View
-                      key={label}
-                      style={{
-                        height: `${pct}%`,
-                        backgroundColor: muscleColor(label),
-                        width: '100%',
-                      }}
-                    />
-                  );
-                })}
-              </View>
-            </View>
-            <Text style={styles.barLabel}>{w.label}</Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-function Top1RMChart({ trends }: { trends: { exerciseId: string; exerciseName: string; points: { date: string; e1rm: number }[] }[] }) {
-  const chartW = SCREEN_WIDTH - Spacing.md * 4;
-  const chartH = 180;
-  const padTop = 10;
-  const padBottom = 22;
-  const padLeft = 36;
-  const padRight = 8;
-
-  // Find global min/max e1rm across all trends to align scale
-  const allValues = trends.flatMap(t => t.points.map(p => p.e1rm));
-  const allDates = trends.flatMap(t => t.points.map(p => new Date(p.date).getTime()));
-  if (allValues.length === 0 || allDates.length === 0) return null;
-  const minVal = Math.min(...allValues);
-  const maxVal = Math.max(...allValues);
-  const minDate = Math.min(...allDates);
-  const maxDate = Math.max(...allDates);
-  const valRange = maxVal - minVal || 1;
-  const dateRange = maxDate - minDate || 1;
-  const plotW = chartW - padLeft - padRight;
-  const plotH = chartH - padTop - padBottom;
-
-  const xFor = (d: number) => padLeft + ((d - minDate) / dateRange) * plotW;
-  const yFor = (v: number) => padTop + plotH - ((v - minVal) / valRange) * plotH;
-
-  // Y-axis ticks
-  const yTicks = Array.from({ length: 4 }, (_, i) => {
-    const val = minVal + (valRange * i) / 3;
-    return { val, y: yFor(val) };
-  });
-
-  return (
-    <Svg width={chartW} height={chartH}>
-      {yTicks.map((t, i) => (
-        <Line
-          key={`g${i}`}
-          x1={padLeft}
-          y1={t.y}
-          x2={chartW - padRight}
-          y2={t.y}
-          stroke={Colors.border}
-          strokeWidth={1}
-        />
-      ))}
-      {yTicks.map((t, i) => (
-        <SvgText
-          key={`yl${i}`}
-          x={padLeft - 4}
-          y={t.y + 3}
-          fill={Colors.textSecondary}
-          fontSize={10}
-          fontWeight="600"
-          textAnchor="end"
-        >
-          {Math.round(t.val)}
-        </SvgText>
-      ))}
-      {trends.map((t, ti) => {
-        const points = t.points
-          .map(p => `${xFor(new Date(p.date).getTime())},${yFor(p.e1rm)}`)
-          .join(' ');
-        return (
-          <React.Fragment key={t.exerciseId}>
-            <Polyline
-              points={points}
-              fill="none"
-              stroke={liftColor(ti)}
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-            {t.points.map((p, pi) => (
-              <Circle
-                key={`${t.exerciseId}-${pi}`}
-                cx={xFor(new Date(p.date).getTime())}
-                cy={yFor(p.e1rm)}
-                r={2.5}
-                fill={liftColor(ti)}
-              />
-            ))}
-          </React.Fragment>
-        );
-      })}
-    </Svg>
-  );
-}
-
-function FrequencyHeatmap({ columns }: { columns: { dates: string[]; activity: boolean[] }[] }) {
-  const cellSize = 14;
-  const gap = 3;
-  const dayLabels = ['M', '', 'W', '', 'F', '', 'S']; // Sun start: shifts below
-
-  // Standard week-starts-on-Sunday (matches getDay() output)
-  const sundayLabels = ['S', '', 'T', '', 'T', '', 'S'];
-
-  return (
-    <View>
-      <View style={{ flexDirection: 'row' }}>
-        {/* Day-of-week labels on the left */}
-        <View style={{ marginRight: 6, justifyContent: 'space-between', paddingVertical: 1 }}>
-          {sundayLabels.map((l, i) => (
-            <Text key={i} style={styles.heatmapDayLabel}>{l}</Text>
-          ))}
+    <Pressable onPress={onPress} style={styles.liftRow}>
+      <Text style={styles.liftName} numberOfLines={2}>{row.lift.name}</Text>
+      <View style={styles.liftRight}>
+        <View style={styles.liftValueRow}>
+          {row.record && (
+            <View style={styles.tag}><Text style={styles.tagText}>Record</Text></View>
+          )}
+          <Text style={styles.liftValue}>{amount}</Text>
         </View>
-        <View style={{ flexDirection: 'row', flex: 1, justifyContent: 'space-between' }}>
-          {columns.map((col, ci) => (
-            <View key={ci} style={{ gap }}>
-              {col.activity.map((on, di) => (
-                <View
-                  key={di}
-                  style={{
-                    width: cellSize,
-                    height: cellSize,
-                    borderRadius: 2,
-                    backgroundColor: on ? Colors.text : Colors.bgElevated,
-                    borderWidth: 1,
-                    borderColor: Colors.border,
-                  }}
-                />
-              ))}
-            </View>
-          ))}
-        </View>
+        {row.diff === null ? (
+          <Text style={styles.liftNew}>{hasBefore ? 'First time' : '1 session'}</Text>
+        ) : row.diff === 0 ? (
+          <Text style={styles.liftChange}>Same</Text>
+        ) : (
+          <Text style={styles.liftChange}>
+            {signed(row.diff)}{byWeight ? ` ${unit}` : ''}
+            {byWeight && row.pct !== null ? `  ${percent(row.pct)}` : ''}
+          </Text>
+        )}
       </View>
-    </View>
+    </Pressable>
   );
-}
-
-function groupPRsByExercise(prs: PersonalRecord[]) {
-  const groups: Record<
-    string,
-    {
-      exerciseId: string;
-      exerciseName: string;
-      bestE1RM?: number;
-      bestE1RMId?: string;
-      setWeight?: number;
-      setReps?: number;
-      date?: string;
-    }
-  > = {};
-
-  prs.forEach(pr => {
-    if (!groups[pr.exerciseId]) {
-      const ex = EXERCISE_MAP.get(pr.exerciseId);
-      groups[pr.exerciseId] = {
-        exerciseId: pr.exerciseId,
-        exerciseName: pr.exerciseName || ex?.name || pr.exerciseId,
-      };
-    }
-
-    const g = groups[pr.exerciseId];
-    if (pr.type === 'one_rep_max' && (!g.bestE1RM || pr.value > g.bestE1RM)) {
-      g.bestE1RM = pr.value;
-      g.bestE1RMId = pr.id;
-      g.setWeight = pr.setWeight;
-      g.setReps = pr.setReps;
-      g.date = pr.date;
-    }
-  });
-
-  return Object.values(groups).filter(g => g.bestE1RM);
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.bg },
-  header: {
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.md,
-  },
-  title: {
-    color: Colors.text,
-    fontSize: FontSize.xxxl,
-    fontWeight: '800',
-  },
-  tabs: {
-    flexDirection: 'row',
-    margin: Spacing.md,
-    backgroundColor: Colors.bgCard,
-    borderRadius: BorderRadius.md,
-    padding: 3,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: Spacing.sm + 2,
-    alignItems: 'center',
-    borderRadius: BorderRadius.sm,
-  },
-  tabActive: {
-    backgroundColor: Colors.primary,
-  },
-  tabText: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.sm,
-    fontWeight: '700',
-  },
-  tabTextActive: {
-    color: Colors.textInverse,
-  },
-  content: {
-    padding: Spacing.md,
-    gap: Spacing.md,
-  },
-  grid: {
+  header: { paddingHorizontal: Spacing.md, paddingTop: Spacing.sm, paddingBottom: Spacing.sm },
+  content: { paddingHorizontal: Spacing.md, paddingTop: Spacing.xs },
+
+  periodHead: { paddingBottom: Spacing.md },
+  periodTitle: { color: Ink.fg, fontSize: FontSize.xxl, fontWeight: '800' },
+  note: { color: Ink.soft, fontSize: FontSize.sm, fontWeight: '600', lineHeight: 20 },
+  caption: { color: Ink.soft, fontSize: 12, fontWeight: '600', lineHeight: 17, marginTop: Spacing.sm },
+  footnote: { color: Ink.soft, fontSize: 12, fontWeight: '600', lineHeight: 17, marginTop: Spacing.md },
+
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', borderWidth: 1, borderColor: Ink.rule, borderRadius: BorderRadius.sm },
+  tile: { width: '50%', paddingHorizontal: Spacing.sm + 4, paddingVertical: Spacing.sm + 2, minHeight: 104 },
+  tileLeft: { borderRightWidth: 1, borderRightColor: Ink.rule },
+  tileTop: { borderBottomWidth: 1, borderBottomColor: Ink.rule },
+  tileLabel: { color: Ink.soft, fontSize: 13, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
+  tileValue: { color: Ink.fg, fontSize: 30, fontWeight: '900', lineHeight: 38 },
+  tileChange: { color: Ink.fg, fontSize: FontSize.sm, fontWeight: '800' },
+  tileNote: { color: Ink.soft, fontSize: 12, fontWeight: '600', marginTop: 1 },
+
+  section: { borderTopWidth: 1, borderTopColor: Ink.rule, marginTop: Spacing.lg, paddingTop: Spacing.md },
+  // Wraps: on a narrow screen what sits at the right drops under the title instead of squeezing it.
+  sectionHead: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  chartCard: {
-    gap: Spacing.md,
-  },
-  chartTitle: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: '700',
-  },
-  chartSubtitle: {
-    color: Colors.textTertiary,
-    fontSize: FontSize.xs,
-    fontWeight: '600',
-    marginTop: -Spacing.sm,
-  },
-  stackedBar: {
-    width: '100%',
-    flexDirection: 'column-reverse',
-    borderRadius: BorderRadius.sm,
-    overflow: 'hidden',
-    minHeight: 4,
-  },
-  legend: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-    marginTop: Spacing.xs,
-  },
-  legendItem: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  legendSwatch: {
-    width: 10,
-    height: 10,
-    borderRadius: 2,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  legendText: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.xs,
-    fontWeight: '600',
-  },
-  heatmapDayLabel: {
-    color: Colors.textTertiary,
-    fontSize: 9,
-    fontWeight: '700',
-    height: 14,
-    lineHeight: 14,
-  },
-  chart: {
-    flexDirection: 'row',
-    height: 160,
-    gap: Spacing.xs,
-    alignItems: 'flex-end',
-  },
-  barContainer: {
-    flex: 1,
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  barWrapper: {
-    flex: 1,
-    width: '100%',
-    justifyContent: 'flex-end',
-    borderRadius: BorderRadius.sm,
-    overflow: 'hidden',
-  },
-  bar: {
-    width: '100%',
-    borderRadius: BorderRadius.sm,
-    minHeight: 4,
-  },
-  barValueLabel: {
-    color: Colors.text,
-    fontSize: 9,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  barLabel: {
-    color: Colors.text,
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  prCard: {
-    gap: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-  },
-  prExercise: {
-    color: Colors.text,
-    fontSize: FontSize.md,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  prE1RMRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  prE1RMBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: BorderRadius.round,
-    backgroundColor: Colors.text,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  prE1RMInfo: {
-    flex: 1,
-  },
-  prE1RMValue: {
-    color: Colors.text,
-    fontSize: FontSize.xxxl,
-    fontWeight: '900',
-    letterSpacing: -1,
-  },
-  prE1RMLabel: {
-    color: Colors.textTertiary,
-    fontSize: FontSize.xs,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  prBottomRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  prDetailChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    backgroundColor: Colors.bgElevated,
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: Spacing.xs + 1,
-    borderRadius: BorderRadius.round,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  prDetailText: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.xs,
-    fontWeight: '600',
-  },
-  empty: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: Spacing.xxl,
-    gap: Spacing.md,
-  },
-  emptyTitle: {
-    color: Colors.text,
-    fontSize: FontSize.xl,
-    fontWeight: '700',
-  },
-  emptySubtitle: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.md,
-    textAlign: 'center',
-  },
-  muscleList: {
-    gap: Spacing.sm,
-  },
-  muscleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  muscleBar: {
-    flex: 1,
-    height: 8,
-    backgroundColor: Colors.bgInput,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  muscleBarFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  musclePercent: {
-    color: Colors.text,
-    fontSize: FontSize.sm,
-    fontWeight: '700',
-    width: 40,
-    textAlign: 'right',
-  },
-  muscleSets: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.xs,
-    width: 50,
-    textAlign: 'right',
-  },
-});
-
-const sumStyles = StyleSheet.create({
-  card: {
-    width: (SCREEN_WIDTH - Spacing.md * 2 - Spacing.sm) / 2,
-    backgroundColor: Colors.bgCard,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-    gap: Spacing.xs,
-    borderWidth: 1,
-  },
-  value: {
-    fontSize: FontSize.xxl,
-    fontWeight: '800',
-  },
-  subtitle: {
-    fontSize: FontSize.sm,
-    fontWeight: '600',
-  },
-  label: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.xs,
-    fontWeight: '600',
-  },
-});
-
-const weightStyles = StyleSheet.create({
-  logRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  logInput: {
-    flex: 1,
-    backgroundColor: Colors.bgInput,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: '700',
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  logBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.md,
-    paddingHorizontal: Spacing.lg,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  logBtnText: {
-    color: Colors.textInverse,
-    fontSize: FontSize.md,
-    fontWeight: '800',
-  },
-  histRow: {
-    flexDirection: 'row',
     justifyContent: 'space-between',
+    columnGap: Spacing.sm,
+    rowGap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  sectionTitle: { color: Ink.fg, fontSize: 13, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
+  sectionAside: { color: Ink.soft, fontSize: 12, fontWeight: '700' },
+  metricPick: { width: 196 },
+
+  strengthHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm + 4 },
+  strengthValue: { color: Ink.fg, fontSize: 40, fontWeight: '900', lineHeight: 48 },
+  strengthLabel: { color: Ink.soft, fontSize: FontSize.sm, fontWeight: '700', lineHeight: 18 },
+  strengthText: { color: Ink.fg, fontSize: FontSize.sm, fontWeight: '700', lineHeight: 20, marginTop: 2 },
+
+  liftList: { marginTop: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Ink.rule },
+  // Name on the left; on the right the number, and under it how far it moved.
+  liftRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.sm,
     paddingVertical: Spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    borderTopColor: Ink.rule,
   },
-  histDate: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.sm,
-    fontWeight: '600',
+  liftName: { flex: 1, color: Ink.fg, fontSize: FontSize.md, fontWeight: '700' },
+  liftRight: { alignItems: 'flex-end' },
+  liftValueRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  liftValue: { color: Ink.fg, fontSize: FontSize.lg, fontWeight: '900' },
+  liftChange: { color: Ink.fg, fontSize: FontSize.sm, fontWeight: '800' },
+  liftNew: { color: Ink.soft, fontSize: FontSize.sm, fontWeight: '700' },
+  tag: { backgroundColor: Ink.fg, borderRadius: BorderRadius.sm, paddingHorizontal: 6, paddingVertical: 1 },
+  tagText: { color: Ink.bg, fontSize: 12, fontWeight: '900' },
+
+  moreBtn: {
+    marginTop: Spacing.sm,
+    borderWidth: 1.5,
+    borderColor: Ink.fg,
+    borderRadius: BorderRadius.sm,
+    paddingVertical: 10,
+    alignItems: 'center',
   },
-  histWeight: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: '800',
+  moreText: { color: Ink.fg, fontSize: FontSize.sm, fontWeight: '800' },
+
+  weightHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginTop: Spacing.sm, marginBottom: Spacing.sm },
+  weightValue: { color: Ink.fg, fontSize: 30, fontWeight: '900' },
+  logRow: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.sm },
+  logInput: {
+    flex: 1,
+    minWidth: 0,
+    borderWidth: 1.5,
+    borderColor: Ink.fg,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    color: Ink.fg,
+    fontSize: FontSize.md,
+    fontWeight: '700',
   },
+  logBtn: {
+    backgroundColor: Ink.fg,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logBtnText: { color: Ink.bg, fontSize: FontSize.md, fontWeight: '900' },
+  weighRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: Spacing.sm },
+  weighDate: { color: Ink.soft, fontSize: FontSize.sm, fontWeight: '600' },
+  weighValue: { color: Ink.fg, fontSize: FontSize.sm, fontWeight: '800' },
 });

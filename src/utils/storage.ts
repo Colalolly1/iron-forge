@@ -7,6 +7,7 @@ import {
   UserProfile,
   Exercise,
 } from '../types';
+import { estimate1RM } from './helpers';
 
 const KEYS = {
   WORKOUTS: '@ironforge/workouts',
@@ -145,6 +146,18 @@ export async function savePR(pr: PersonalRecord): Promise<void> {
   await setJSON(KEYS.PRS, prs);
 }
 
+/**
+ * What a saved record is worth, measured the way everything is measured now.
+ * Earlier versions counted a single rep as 3% over the weight lifted; working
+ * the record out again from the set it was saved with puts old records and
+ * new sets on the same footing. The saved record itself is left as it is.
+ */
+function recordValue(p: PersonalRecord): number {
+  return p.setWeight !== undefined && p.setReps !== undefined && p.setReps > 0
+    ? estimate1RM(p.setWeight, p.setReps)
+    : p.value;
+}
+
 export async function checkAndSavePRs(workout: Workout): Promise<PersonalRecord[]> {
   const existingPRs = await getPRs();
   const newPRs: PersonalRecord[] = [];
@@ -160,10 +173,9 @@ export async function checkAndSavePRs(workout: Workout): Promise<PersonalRecord[
       if (!set.completed || set.isWarmup || set.weight === 0 || set.reps <= 0) continue;
       hasAnyCompletedSet = true;
 
-      // Epley formula. Works for negative weights too (assisted exercises):
+      // Works for negative weights too (assisted exercises):
       // less assistance is a higher (less negative) value = better PR.
-      const repsForCalc = Math.min(set.reps, 12);
-      const e1rm = set.weight * (1 + repsForCalc / 30);
+      const e1rm = estimate1RM(set.weight, set.reps);
 
       // For first set or if this is a new best (more positive / less negative)
       if (!bestSetWeight && bestSetReps === 0) {
@@ -182,9 +194,9 @@ export async function checkAndSavePRs(workout: Workout): Promise<PersonalRecord[
     // Compare against existing best E1RM for this exercise
     const bestExisting = existingPRs
       .filter(p => p.exerciseId === we.exerciseId && p.type === 'one_rep_max')
-      .sort((a, b) => b.value - a.value)[0];
+      .sort((a, b) => recordValue(b) - recordValue(a))[0];
 
-    if (!bestExisting || bestE1RMThisWorkout > bestExisting.value) {
+    if (!bestExisting || bestE1RMThisWorkout > recordValue(bestExisting)) {
       const pr: PersonalRecord = {
         id: `${we.exerciseId}-e1rm-${Date.now()}`,
         exerciseId: we.exerciseId,
@@ -193,7 +205,7 @@ export async function checkAndSavePRs(workout: Workout): Promise<PersonalRecord[
         value: Math.round(bestE1RMThisWorkout * 10) / 10,
         date: workout.startTime,
         workoutId: workout.id,
-        previousValue: bestExisting?.value,
+        previousValue: bestExisting ? Math.round(recordValue(bestExisting) * 10) / 10 : undefined,
         setWeight: bestSetWeight,
         setReps: bestSetReps,
       };
@@ -395,8 +407,7 @@ export async function rebuildAllPRs(): Promise<number> {
       for (const set of we.sets) {
         if (!set.completed || set.isWarmup || set.weight === 0 || set.reps <= 0) continue;
 
-        const repsForCalc = Math.min(set.reps, 12);
-        const e1rm = set.weight * (1 + repsForCalc / 30);
+        const e1rm = estimate1RM(set.weight, set.reps);
 
         const existing = bestPRs[eid];
         if (!existing || e1rm > existing.value) {

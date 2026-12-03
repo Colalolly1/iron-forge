@@ -285,7 +285,7 @@ export function ActiveWorkoutScreen({ navigation }: any) {
           scrollEventThrottle={16}
         >
           <Text style={styles.tip}>
-            Faded numbers are last time; tick a set to use them. Tap a set number for warm-up, hold it to delete.
+            Slanted numbers in dashed boxes are last time; tick a set to use them. Tap a set number for warm-up, hold it to delete.
           </Text>
 
           {progress.length > 0 && (

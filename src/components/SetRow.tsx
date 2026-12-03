@@ -149,8 +149,14 @@ export const SetRow = forwardRef<SetRowRef, SetRowProps>(function SetRow(props, 
   );
 });
 
-/** Last time's numbers: dimmer and italic in a dashed box, so they never read as typed. Darker greys break up on e-ink. */
-const GHOST = '#888888';
+/**
+ * Last time's numbers. They are told from typed ones by shape, not by shade:
+ * italic and lighter in weight, in a dashed box. The colour stays close to
+ * white, because a mid grey breaks up into dots on e-ink and can't be read.
+ */
+const GHOST = '#D0D0D0';
+/** The dashed box around them: light enough to show as a line on e-ink. */
+const GHOST_BOX = '#8C8C8C';
 
 const styles = StyleSheet.create({
   row: {
@@ -198,7 +204,7 @@ const styles = StyleSheet.create({
   },
   inputGhost: {
     borderStyle: 'dashed',
-    borderColor: Colors.border,
+    borderColor: GHOST_BOX,
   },
   inputActive: {
     borderStyle: 'solid',
@@ -214,7 +220,7 @@ const styles = StyleSheet.create({
   ghostText: {
     color: GHOST,
     fontSize: FontSize.md,
-    fontWeight: '600',
+    fontWeight: '500',
     fontStyle: 'italic',
     textAlign: 'center',
   },

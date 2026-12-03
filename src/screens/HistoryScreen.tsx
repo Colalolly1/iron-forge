@@ -474,7 +474,7 @@ const histStyles = StyleSheet.create({
     fontWeight: '600',
   },
   time: {
-    color: Colors.textTertiary,
+    color: Colors.textSecondary,
     fontSize: FontSize.xs,
     marginTop: 2,
     fontVariant: ['tabular-nums'],
@@ -488,10 +488,12 @@ const histStyles = StyleSheet.create({
     fontSize: FontSize.lg,
     fontWeight: '700',
   },
+  // Wraps by whole figure on a narrow screen, never in the middle of one.
   stats: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: Spacing.xs,
+    columnGap: Spacing.xs,
   },
   stat: {
     color: Colors.text,

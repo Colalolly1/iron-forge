@@ -1,6 +1,6 @@
 import { WorkoutTemplate, MuscleGroup, Exercise, BodyPart, BodyPartTarget } from '../types';
 import { EXERCISE_MAP } from '../data/exercises';
-import { BODY_PART_LABELS, musclesOfPart } from './bodyParts';
+import { BODY_PART_LABELS, muscleOf, musclesOfPart } from './bodyParts';
 import { generateId } from './helpers';
 import {
   getTemplates,
@@ -204,7 +204,7 @@ export async function importTemplatesJSON(jsonContent: string): Promise<Template
         supersetGroupId,
         notes: fe.notes,
       });
-      muscleSet.add(exercise.primaryMuscle);
+      muscleSet.add(muscleOf(exercise));
     }
 
     if (isTargets ? targets.length === 0 : templateExercises.length === 0) continue;

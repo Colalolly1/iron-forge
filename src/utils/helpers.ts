@@ -1,5 +1,6 @@
 import { Workout, WorkoutSet, MuscleGroup } from '../types';
 import { Colors } from '../theme/colors';
+import { groupOf, muscleOf } from './bodyParts';
 
 export function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
@@ -35,10 +36,21 @@ export function calculateVolume(sets: WorkoutSet[]): number {
     .reduce((sum, s) => sum + Math.abs(s.weight) * s.reps, 0);
 }
 
-export function calculateE1RM(weight: number, reps: number): number {
-  if (reps === 1) return weight;
+/** Reps past this add nothing to a one-rep-max estimate: it stops being reliable. */
+export const E1RM_REP_CAP = 12;
+
+/**
+ * Estimated one-rep max (Epley): the one formula used for records, charts and
+ * tables, so they always agree. A single rep is the weight itself.
+ */
+export function estimate1RM(weight: number, reps: number): number {
   if (reps <= 0) return 0;
-  return Math.round(weight * (1 + reps / 30) * 10) / 10;
+  if (reps === 1) return weight;
+  return weight * (1 + Math.min(reps, E1RM_REP_CAP) / 30);
+}
+
+export function calculateE1RM(weight: number, reps: number): number {
+  return Math.round(estimate1RM(weight, reps) * 10) / 10;
 }
 
 export function getMuscleGroupColor(muscle: MuscleGroup): string {
@@ -46,6 +58,9 @@ export function getMuscleGroupColor(muscle: MuscleGroup): string {
     chest: Colors.chest,
     back: Colors.back,
     shoulders: Colors.shoulders,
+    front_delts: Colors.shoulders,
+    side_delts: Colors.shoulders,
+    rear_delts: Colors.shoulders,
     biceps: Colors.arms,
     triceps: Colors.arms,
     forearms: Colors.arms,
@@ -58,6 +73,8 @@ export function getMuscleGroupColor(muscle: MuscleGroup): string {
     core: Colors.core,
     traps: Colors.back,
     lats: Colors.back,
+    upper_back: Colors.back,
+    lower_back: Colors.back,
     full_body: Colors.fullBody,
     cardio: Colors.cardio,
   };
@@ -95,12 +112,13 @@ export function isSameDay(d1: string, d2: string): boolean {
 }
 
 export function getWorkoutMuscleGroups(workout: Workout): MuscleGroup[] {
+  // What each exercise mainly trains first, then the muscles that only assist.
   const muscles = new Set<MuscleGroup>();
-  workout.exercises.forEach(e => {
-    muscles.add(e.exercise.primaryMuscle);
-    e.exercise.secondaryMuscles.forEach(m => muscles.add(m));
-  });
-  return Array.from(muscles);
+  workout.exercises.forEach(e => muscles.add(muscleOf(e.exercise)));
+  workout.exercises.forEach(e => (e.exercise.secondaryMuscles ?? []).forEach(m => muscles.add(m)));
+  // "Back" or "Shoulders" on its own says nothing once one of its parts is listed.
+  const all = Array.from(muscles);
+  return all.filter(m => !((m === 'back' || m === 'shoulders') && all.some(o => o !== m && groupOf(o) === m)));
 }
 
 export function plateCalculator(

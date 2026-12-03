@@ -1,133 +1,87 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  Pressable,
-  Dimensions,
-} from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Text, ScrollView, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Line, Circle, Polyline, Rect, Text as SvgText } from 'react-native-svg';
-import { getWorkouts } from '../utils/storage';
-import { Workout, WorkoutExercise } from '../types';
+import { Ink, Segmented, TrendChart } from '../components/Charts';
+import { EXERCISE_MAP } from '../data/exercises';
+import { getProfile, getWorkouts } from '../utils/storage';
+import {
+  addDays, buildLifts, Lift, LiftSession, LiftSet, liftSummary, longDate, measured, sessionValue, shortDate, startOfDay,
+} from '../utils/stats';
+import { E1RM_REP_CAP } from '../utils/helpers';
+import { Workout } from '../types';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 
-interface SetDetail {
-  setNumber: number;
-  weight: number;
-  reps: number;
-  isWarmup?: boolean;
-}
-
-interface DataPoint {
-  date: string;
-  label: string;
-  bestWeight: number;
-  bestReps: number;
-  totalVolume: number;
-  sets: number;
-  estimated1RM: number;
-  setDetails: SetDetail[];
-}
-
-type Metric = 'weight' | 'volume' | 'e1rm';
-
-const METRICS: { key: Metric; label: string }[] = [
-  { key: 'weight', label: 'Best Weight' },
-  { key: 'e1rm', label: 'Est. 1RM' },
-  { key: 'volume', label: 'Volume' },
+type ChartRange = 'quarter' | 'year' | 'all';
+const CHART_RANGES: { key: ChartRange; label: string; days: number | null }[] = [
+  { key: 'quarter', label: '3 mo', days: 91 },
+  { key: 'year', label: 'Year', days: 365 },
+  { key: 'all', label: 'All', days: null },
 ];
+
+/** How many sessions the list shows before "Show all". */
+const FIRST_SESSIONS = 15;
+
+const trim = (n: number) => String(Math.round(n * 10) / 10);
+const signed = (n: number) => (n > 0 ? `+${trim(n)}` : trim(n));
+const percent = (n: number) => `${n > 0 ? '+' : ''}${Math.abs(n) < 10 ? trim(n) : Math.round(n)}%`;
+
+function setText(s: LiftSet): string {
+  const w = s.warmup ? 'W ' : '';
+  if (s.reps > 0) return `${w}${s.weight === 0 ? 'BW' : trim(s.weight)} × ${s.reps}`;
+  if (s.seconds && s.seconds > 0) return `${w}${Math.floor(s.seconds / 60)}:${String(Math.round(s.seconds % 60)).padStart(2, '0')}`;
+  if (s.distance && s.distance > 0) return `${w}${s.distance >= 1000 ? `${(s.distance / 1000).toFixed(2)} km` : `${s.distance} m`}`;
+  return `${w}${s.weight === 0 ? 'BW' : trim(s.weight)}`;
+}
 
 export function ExerciseHistoryScreen({ navigation, route }: any) {
   const { exerciseId, exerciseName } = route.params;
-  const [data, setData] = useState<DataPoint[]>([]);
-  const [metric, setMetric] = useState<Metric>('weight');
-  const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
+  const { width } = useWindowDimensions();
+  const [workouts, setWorkouts] = useState<Workout[] | null>(null);
+  const [unit, setUnit] = useState<'kg' | 'lbs'>('lbs');
+  const [failed, setFailed] = useState<string | null>(null);
+  const [range, setRange] = useState<ChartRange>('all');
+  const [showAll, setShowAll] = useState(false);
 
-  useEffect(() => {
-    loadHistory();
+  const load = useCallback(async () => {
+    try {
+      const [ws, profile] = await Promise.all([getWorkouts(), getProfile()]);
+      setWorkouts(ws);
+      setUnit(profile.weightUnit);
+      setFailed(null);
+    } catch (e: any) {
+      setFailed(e?.message ?? "Couldn't read your saved workouts.");
+    }
   }, []);
 
-  const loadHistory = async () => {
-    const workouts = await getWorkouts();
-    const points: DataPoint[] = [];
+  useEffect(() => {
+    load();
+    return navigation?.addListener?.('focus', load);
+  }, [load, navigation]);
 
-    // Go through workouts in chronological order (oldest first)
-    const sorted = [...workouts].reverse();
+  const lift: Lift | null = useMemo(() => {
+    if (!workouts) return null;
+    const mine = workouts.filter(w => (w.exercises ?? []).some(e => (e.exerciseId || e.exercise?.id) === exerciseId));
+    return buildLifts(mine).find(l => l.exerciseId === exerciseId) ?? null;
+  }, [workouts, exerciseId]);
 
-    for (const w of sorted) {
-      const exercises = w.exercises.filter(
-        e => e.exerciseId === exerciseId || e.exercise?.id === exerciseId
-      );
-      if (exercises.length === 0) continue;
+  const summary = useMemo(() => (lift ? liftSummary(lift) : null), [lift]);
 
-      for (const ex of exercises) {
-        const completed = ex.sets.filter(s => s.completed && !s.isWarmup);
-        if (completed.length === 0) continue;
+  const title = exerciseName ?? lift?.name ?? EXERCISE_MAP.get(exerciseId)?.name ?? '';
+  const byWeight = lift?.mode === 'weight';
+  /** "82.5 kg" for a lift measured by weight, "12 reps" for one done without. */
+  const amount = (v: number) => (byWeight ? `${trim(v)} ${unit}` : `${trim(v)} ${v === 1 ? 'rep' : 'reps'}`);
+  const value = (s: LiftSession) => sessionValue(lift!, s)!;
 
-        const bestWeight = Math.max(...completed.map(s => s.weight));
-        const bestReps = Math.max(...completed.map(s => s.reps));
-        const totalVolume = completed.reduce((sum, s) => sum + s.weight * s.reps, 0);
+  const chartPoints = useMemo(() => {
+    if (!lift) return [];
+    const days = CHART_RANGES.find(r => r.key === range)?.days;
+    const from = days ? addDays(startOfDay(new Date()), -days).getTime() : -Infinity;
+    return measured(lift).filter(s => s.time >= from).map(s => ({ time: s.time, value: sessionValue(lift, s)! }));
+  }, [lift, range]);
 
-        // Epley formula for estimated 1RM
-        const best1RM = Math.max(
-          ...completed.map(s =>
-            s.reps === 1 ? s.weight : s.weight * (1 + s.reps / 30)
-          )
-        );
-
-        const d = new Date(w.startTime);
-        const label = `${d.getDate()}/${d.getMonth() + 1}`;
-
-        const setDetails: SetDetail[] = ex.sets
-          .filter(s => s.completed)
-          .map((s, i) => ({
-            setNumber: i + 1,
-            weight: s.weight,
-            reps: s.reps,
-            isWarmup: s.isWarmup,
-          }));
-
-        points.push({
-          date: w.startTime,
-          label,
-          bestWeight,
-          bestReps,
-          totalVolume,
-          sets: completed.length,
-          estimated1RM: Math.round(best1RM * 10) / 10,
-          setDetails,
-        });
-      }
-    }
-
-    setData(points);
-  };
-
-  const getValue = (p: DataPoint): number => {
-    switch (metric) {
-      case 'weight': return p.bestWeight;
-      case 'volume': return p.totalVolume;
-      case 'e1rm': return p.estimated1RM;
-    }
-  };
-
-  const getUnit = (): string => {
-    switch (metric) {
-      case 'weight': return 'kg';
-      case 'volume': return 'kg';
-      case 'e1rm': return 'kg';
-    }
-  };
-
-  // Summary stats
-  const latestValue = data.length > 0 ? getValue(data[data.length - 1]) : 0;
-  const firstValue = data.length > 0 ? getValue(data[0]) : 0;
-  const maxValue = data.length > 0 ? Math.max(...data.map(getValue)) : 0;
-  const change = data.length > 1 ? latestValue - firstValue : 0;
-  const changePercent = firstValue > 0 ? Math.round((change / firstValue) * 100) : 0;
+  const sessions = lift ? [...lift.sessions].reverse() : [];
+  const shown = showAll ? sessions : sessions.slice(0, FIRST_SESSIONS);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -135,255 +89,149 @@ export function ExerciseHistoryScreen({ navigation, route }: any) {
         <Pressable onPress={() => navigation.goBack()} hitSlop={8}>
           <Ionicons name="arrow-back" size={28} color={Colors.text} />
         </Pressable>
-        <Text style={styles.topTitle} numberOfLines={1}>
-          {exerciseName}
-        </Text>
-        <View style={{ width: 28 }} />
+        <Text style={styles.topTitle} numberOfLines={2}>{title}</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        {data.length === 0 ? (
+        {failed ? (
+          <Text style={styles.note}>{failed}</Text>
+        ) : workouts === null ? null : !lift ? (
           <View style={styles.empty}>
-            <Ionicons name="analytics-outline" size={48} color={Colors.textTertiary} />
             <Text style={styles.emptyTitle}>No history yet</Text>
-            <Text style={styles.emptySubtitle}>
-              Complete workouts with this exercise to see progress
-            </Text>
+            <Text style={styles.note}>Finish a workout with this exercise and its progress shows here.</Text>
           </View>
         ) : (
           <>
-            {/* Metric Tabs */}
-            <View style={styles.tabs}>
-              {METRICS.map(m => (
-                <Pressable
-                  key={m.key}
-                  onPress={() => setMetric(m.key)}
-                  style={[styles.tab, metric === m.key && styles.tabActive]}
-                >
-                  <Text
-                    style={[styles.tabText, metric === m.key && styles.tabTextActive]}
-                  >
-                    {m.label}
+            {summary ? (
+              <>
+                {/* Where the lift is now */}
+                <View style={styles.hero}>
+                  <Text style={styles.kicker}>{byWeight ? 'Estimated 1RM' : 'Most reps in a set'}</Text>
+                  <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
+                    {amount(value(summary.latest))}
                   </Text>
-                </Pressable>
-              ))}
-            </View>
+                  <Text style={styles.heroFrom}>
+                    {byWeight
+                      ? `From ${trim(summary.latest.topWeight)} ${unit} × ${summary.latest.topReps} on ${longDate(summary.latest.date)}`
+                      : `On ${longDate(summary.latest.date)}`}
+                  </Text>
 
-            {/* Summary Cards */}
-            <View style={styles.summaryRow}>
-              <View style={styles.summaryCard}>
-                <Text style={styles.summaryValue}>{formatVal(latestValue, metric)}</Text>
-                <Text style={styles.summaryLabel}>Latest</Text>
-              </View>
-              <View style={styles.summaryCard}>
-                <Text style={styles.summaryValue}>{formatVal(maxValue, metric)}</Text>
-                <Text style={styles.summaryLabel}>Best</Text>
-              </View>
-              <View style={styles.summaryCard}>
-                <Text style={[styles.summaryValue, change > 0 ? styles.positive : change < 0 ? styles.negative : null]}>
-                  {change > 0 ? '+' : ''}{formatVal(change, metric)}
-                </Text>
-                <Text style={styles.summaryLabel}>
-                  {changePercent !== 0 ? `${change > 0 ? '+' : ''}${changePercent}%` : 'Change'}
-                </Text>
-              </View>
-              <View style={styles.summaryCard}>
-                <Text style={styles.summaryValue}>{data.length}</Text>
-                <Text style={styles.summaryLabel}>Sessions</Text>
-              </View>
-            </View>
-
-            {/* Chart */}
-            <View style={styles.chartContainer}>
-              <Chart data={data} getValue={getValue} />
-            </View>
-
-            {/* History List */}
-            <Text style={styles.sectionTitle}>Session History</Text>
-            {[...data].reverse().map((p, i) => {
-              const d = new Date(p.date);
-              const dateStr = d.toLocaleDateString('en-GB', {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
-              });
-              const isExpanded = expandedIdx === i;
-              return (
-                <Pressable
-                  key={i}
-                  onPress={() => setExpandedIdx(isExpanded ? null : i)}
-                  style={styles.historyRow}
-                >
-                  <View style={styles.historyHeader}>
-                    <Text style={styles.historyDate}>{dateStr}</Text>
-                    <Ionicons
-                      name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                      size={18}
-                      color={Colors.textTertiary}
-                    />
-                  </View>
-                  <View style={styles.historyStats}>
-                    <View style={styles.historyStat}>
-                      <Text style={styles.historyValue}>{p.bestWeight}</Text>
-                      <Text style={styles.historyLabel}>kg</Text>
-                    </View>
-                    <View style={styles.historyStat}>
-                      <Text style={styles.historyValue}>{p.bestReps}</Text>
-                      <Text style={styles.historyLabel}>reps</Text>
-                    </View>
-                    <View style={styles.historyStat}>
-                      <Text style={styles.historyValue}>{p.sets}</Text>
-                      <Text style={styles.historyLabel}>sets</Text>
-                    </View>
-                    <View style={styles.historyStat}>
-                      <Text style={styles.historyValue}>{p.totalVolume}</Text>
-                      <Text style={styles.historyLabel}>vol</Text>
-                    </View>
-                  </View>
-
-                  {isExpanded && (
-                    <View style={styles.setDetailsContainer}>
-                      <View style={styles.setDetailsHeader}>
-                        <Text style={styles.setDetailsColHeader}>SET</Text>
-                        <Text style={[styles.setDetailsColHeader, { flex: 1 }]}>WEIGHT</Text>
-                        <Text style={[styles.setDetailsColHeader, { flex: 1 }]}>REPS</Text>
-                      </View>
-                      {p.setDetails.map((s, si) => (
-                        <View key={si} style={styles.setDetailRow}>
-                          <Text style={[styles.setDetailNum, s.isWarmup && styles.warmupText]}>
-                            {s.isWarmup ? 'W' : s.setNumber}
-                          </Text>
-                          <Text style={[styles.setDetailValue, { flex: 1 }]}>{s.weight}</Text>
-                          <Text style={[styles.setDetailValue, { flex: 1 }]}>{s.reps}</Text>
-                        </View>
-                      ))}
-                    </View>
+                  {summary.previous ? (() => {
+                    const diff = Math.round((value(summary.latest) - value(summary.previous)) * 10) / 10;
+                    const base = value(summary.previous);
+                    return (
+                      <Text style={styles.heroChange}>
+                        {diff === 0
+                          ? 'Same as the session before.'
+                          : `${diff > 0 ? 'Up' : 'Down'} ${amount(Math.abs(diff))}${byWeight && base > 0 ? ` (${percent((diff / base) * 100)})` : ''} on the session before.`}
+                      </Text>
+                    );
+                  })() : (
+                    <Text style={styles.heroChange}>First session logged.</Text>
                   )}
+                  {summary.previous && (
+                    <Text style={styles.heroBest}>
+                      {summary.best === summary.latest
+                        ? 'This is your best so far.'
+                        : value(summary.best) === value(summary.latest)
+                        ? `Equal to your best, first reached on ${shortDate(summary.best.date, true)}.`
+                        : `Best so far: ${amount(value(summary.best))} on ${shortDate(summary.best.date, true)}.`}
+                    </Text>
+                  )}
+                </View>
+
+                {/* The line */}
+                <View style={styles.section}>
+                  <View style={styles.sectionHead}>
+                    <Text style={styles.sectionTitle}>Over time</Text>
+                    <View style={styles.rangePick}>
+                      <Segmented options={CHART_RANGES} value={range} onChange={setRange} small />
+                    </View>
+                  </View>
+                  {chartPoints.length === 0 ? (
+                    <Text style={styles.note}>
+                      No sessions in the last {range === 'quarter' ? '3 months' : 'year'}. Choose All to see the rest.
+                    </Text>
+                  ) : (
+                    <>
+                      <TrendChart points={chartPoints} width={width - Spacing.md * 2} />
+                      <Text style={styles.caption}>
+                        {byWeight ? `Each point is one session's best estimate, in ${unit}.` : "Each point is one session's best set."}
+                        {chartPoints.length === 1 ? ' One session so far: the line starts with the next.' : ''}
+                      </Text>
+                    </>
+                  )}
+                </View>
+
+                {/* How far it has come */}
+                {summary.since.length > 0 && (
+                  <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Change</Text>
+                    {summary.since.map(row => (
+                      <View key={row.label} style={styles.sinceRow}>
+                        <View style={styles.sinceLeft}>
+                          <Text style={styles.sinceLabel}>Since {row.label.toLowerCase()}</Text>
+                          <Text style={styles.sinceFrom}>
+                            {amount(value(row.from))} on {shortDate(row.from.date, true)}
+                          </Text>
+                        </View>
+                        <View style={styles.sinceRight}>
+                          <Text style={styles.sinceDiff}>{row.diff === 0 ? 'Same' : `${signed(row.diff)}${byWeight ? ` ${unit}` : ''}`}</Text>
+                          {byWeight && row.pct !== null && row.diff !== 0 && (
+                            <Text style={styles.sincePct}>{percent(row.pct)}</Text>
+                          )}
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </>
+            ) : (
+              <Text style={styles.note}>
+                No strength line for this one: its sets have no reps to measure. Every session is listed below.
+              </Text>
+            )}
+
+            {/* Every session */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Sessions ({sessions.length})</Text>
+              {shown.map(s => {
+                const v = sessionValue(lift, s);
+                return (
+                  <Pressable
+                    key={s.workoutId}
+                    onPress={() => navigation.navigate('WorkoutDetail', { workoutId: s.workoutId })}
+                    style={styles.sessionRow}
+                  >
+                    <View style={styles.sessionHead}>
+                      <Text style={styles.sessionDate}>{longDate(s.date)}</Text>
+                      {summary && s === summary.best && sessions.length > 1 && (
+                        <View style={styles.tag}><Text style={styles.tagText}>Best</Text></View>
+                      )}
+                      <Text style={styles.sessionValue}>{v === null ? '' : amount(v)}</Text>
+                    </View>
+                    <Text style={styles.sessionSets}>{s.sets.map(setText).join('  ·  ')}</Text>
+                  </Pressable>
+                );
+              })}
+              {sessions.length > shown.length && (
+                <Pressable onPress={() => setShowAll(true)} style={styles.moreBtn}>
+                  <Text style={styles.moreText}>Show all {sessions.length} sessions</Text>
                 </Pressable>
-              );
-            })}
+              )}
+            </View>
+
+            {byWeight && (
+              <Text style={styles.footnote}>
+                The estimate takes the best set of each session: weight × (1 + reps ÷ 30), counting no more than {E1RM_REP_CAP} reps.
+                A single rep counts as the weight itself. Warm-ups are left out.
+              </Text>
+            )}
           </>
         )}
-
-        <View style={{ height: 100 }} />
+        <View style={{ height: 80 }} />
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-function formatVal(val: number, metric: Metric): string {
-  if (metric === 'volume' && Math.abs(val) >= 1000) {
-    return `${(val / 1000).toFixed(1)}k`;
-  }
-  if (Number.isInteger(val)) return String(val);
-  return val.toFixed(1);
-}
-
-function Chart({ data, getValue }: { data: DataPoint[]; getValue: (p: DataPoint) => number }) {
-  const screenWidth = Dimensions.get('window').width - Spacing.md * 2;
-  const chartWidth = screenWidth - 50; // leave room for Y labels
-  const chartHeight = 200;
-  const padTop = 10;
-  const padBottom = 30;
-  const padLeft = 50;
-  const padRight = 10;
-
-  const values = data.map(getValue);
-  const minVal = Math.min(...values);
-  const maxVal = Math.max(...values);
-  const range = maxVal - minVal || 1;
-
-  const plotWidth = screenWidth - padLeft - padRight;
-  const plotHeight = chartHeight - padTop - padBottom;
-
-  const getX = (i: number) =>
-    padLeft + (data.length === 1 ? plotWidth / 2 : (i / (data.length - 1)) * plotWidth);
-  const getY = (val: number) =>
-    padTop + plotHeight - ((val - minVal) / range) * plotHeight;
-
-  const points = values.map((v, i) => `${getX(i)},${getY(v)}`).join(' ');
-
-  // Y-axis labels (5 ticks)
-  const yTicks = Array.from({ length: 5 }, (_, i) => {
-    const val = minVal + (range * i) / 4;
-    return { val, y: getY(val) };
-  });
-
-  // X-axis labels (show up to 6)
-  const step = Math.max(1, Math.floor(data.length / 6));
-  const xLabels = data.filter((_, i) => i % step === 0 || i === data.length - 1);
-
-  return (
-    <Svg width={screenWidth} height={chartHeight}>
-      {/* Grid lines */}
-      {yTicks.map((tick, i) => (
-        <Line
-          key={i}
-          x1={padLeft}
-          y1={tick.y}
-          x2={screenWidth - padRight}
-          y2={tick.y}
-          stroke={Colors.border}
-          strokeWidth={1}
-        />
-      ))}
-
-      {/* Y-axis labels */}
-      {yTicks.map((tick, i) => (
-        <SvgText
-          key={`y${i}`}
-          x={padLeft - 6}
-          y={tick.y + 4}
-          fill={Colors.textSecondary}
-          fontSize={11}
-          fontWeight="600"
-          textAnchor="end"
-        >
-          {tick.val >= 1000 ? `${(tick.val / 1000).toFixed(1)}k` : Math.round(tick.val)}
-        </SvgText>
-      ))}
-
-      {/* Line */}
-      {data.length > 1 && (
-        <Polyline
-          points={points}
-          fill="none"
-          stroke={Colors.text}
-          strokeWidth={2.5}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-      )}
-
-      {/* Dots */}
-      {values.map((v, i) => (
-        <Circle
-          key={i}
-          cx={getX(i)}
-          cy={getY(v)}
-          r={data.length > 20 ? 2.5 : 4}
-          fill={Colors.text}
-        />
-      ))}
-
-      {/* X-axis labels */}
-      {xLabels.map((p, i) => {
-        const idx = data.indexOf(p);
-        return (
-          <SvgText
-            key={`x${i}`}
-            x={getX(idx)}
-            y={chartHeight - 4}
-            fill={Colors.textSecondary}
-            fontSize={10}
-            fontWeight="600"
-            textAnchor="middle"
-          >
-            {p.label}
-          </SvgText>
-        );
-      })}
-    </Svg>
   );
 }
 
@@ -392,179 +240,56 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: Spacing.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: Ink.rule,
   },
-  topTitle: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: '700',
-    flex: 1,
-    textAlign: 'center',
-    marginHorizontal: Spacing.sm,
-  },
-  content: {
-    padding: Spacing.md,
-    gap: Spacing.md,
-  },
-  empty: {
-    alignItems: 'center',
-    paddingVertical: Spacing.xxl,
-    gap: Spacing.md,
-  },
-  emptyTitle: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: '700',
-  },
-  emptySubtitle: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.sm,
-    textAlign: 'center',
-  },
-  tabs: {
-    flexDirection: 'row',
-    backgroundColor: Colors.bgCard,
-    borderRadius: BorderRadius.md,
-    padding: 3,
-    gap: 3,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: Spacing.sm,
+  topTitle: { flex: 1, color: Ink.fg, fontSize: FontSize.lg, fontWeight: '800' },
+  content: { padding: Spacing.md },
+
+  empty: { paddingTop: Spacing.xxl, gap: Spacing.sm },
+  emptyTitle: { color: Ink.fg, fontSize: FontSize.xl, fontWeight: '800' },
+  note: { color: Ink.soft, fontSize: FontSize.sm, fontWeight: '600', lineHeight: 20 },
+
+  hero: { paddingBottom: Spacing.md },
+  kicker: { color: Ink.soft, fontSize: 13, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
+  heroValue: { color: Ink.fg, fontSize: 52, fontWeight: '900', marginTop: 2 },
+  heroFrom: { color: Ink.soft, fontSize: FontSize.sm, fontWeight: '600' },
+  heroChange: { color: Ink.fg, fontSize: FontSize.md, fontWeight: '800', marginTop: Spacing.md },
+  heroBest: { color: Ink.fg, fontSize: FontSize.sm, fontWeight: '600', marginTop: 2 },
+
+  section: { borderTopWidth: 1, borderTopColor: Ink.rule, paddingTop: Spacing.md, paddingBottom: Spacing.md },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.sm },
+  sectionTitle: { color: Ink.fg, fontSize: 13, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
+  rangePick: { width: 190 },
+  caption: { color: Ink.soft, fontSize: 12, fontWeight: '600', marginTop: Spacing.xs },
+
+  sinceRow: { flexDirection: 'row', alignItems: 'center', paddingTop: Spacing.sm + 2 },
+  sinceLeft: { flex: 1 },
+  sinceLabel: { color: Ink.fg, fontSize: FontSize.md, fontWeight: '700' },
+  sinceFrom: { color: Ink.soft, fontSize: 13, fontWeight: '600' },
+  sinceRight: { alignItems: 'flex-end' },
+  sinceDiff: { color: Ink.fg, fontSize: FontSize.lg, fontWeight: '900' },
+  sincePct: { color: Ink.fg, fontSize: 13, fontWeight: '700' },
+
+  sessionRow: { paddingVertical: Spacing.sm + 2, borderBottomWidth: 1, borderBottomColor: Ink.rule },
+  sessionHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  sessionDate: { flex: 1, color: Ink.fg, fontSize: FontSize.sm, fontWeight: '700' },
+  sessionValue: { color: Ink.fg, fontSize: FontSize.md, fontWeight: '900' },
+  sessionSets: { color: Ink.soft, fontSize: FontSize.sm, fontWeight: '600', marginTop: 2, lineHeight: 20 },
+  tag: { backgroundColor: Ink.fg, borderRadius: BorderRadius.sm, paddingHorizontal: 6, paddingVertical: 1 },
+  tagText: { color: Ink.bg, fontSize: 12, fontWeight: '900' },
+
+  moreBtn: {
+    marginTop: Spacing.md,
+    borderWidth: 1.5,
+    borderColor: Ink.fg,
     borderRadius: BorderRadius.sm,
+    paddingVertical: 10,
     alignItems: 'center',
   },
-  tabActive: {
-    backgroundColor: Colors.text,
-  },
-  tabText: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.xs,
-    fontWeight: '700',
-  },
-  tabTextActive: {
-    color: Colors.textInverse,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  summaryCard: {
-    flex: 1,
-    backgroundColor: Colors.bgCard,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.sm,
-    alignItems: 'center',
-    gap: 2,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  summaryValue: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: '800',
-  },
-  summaryLabel: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.xs,
-    fontWeight: '600',
-  },
-  positive: {
-    color: Colors.text,
-  },
-  negative: {
-    color: Colors.textSecondary,
-  },
-  chartContainer: {
-    backgroundColor: Colors.bgCard,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  sectionTitle: {
-    color: Colors.text,
-    fontSize: FontSize.xl,
-    fontWeight: '700',
-    marginTop: Spacing.sm,
-  },
-  historyRow: {
-    backgroundColor: Colors.bgCard,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  historyHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Spacing.xs,
-  },
-  historyDate: {
-    color: Colors.text,
-    fontSize: FontSize.md,
-    fontWeight: '700',
-  },
-  historyStats: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-  },
-  historyStat: {
-    alignItems: 'center',
-  },
-  historyValue: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: '800',
-  },
-  historyLabel: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.xs,
-    fontWeight: '600',
-  },
-  setDetailsContainer: {
-    marginTop: Spacing.sm,
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-  },
-  setDetailsHeader: {
-    flexDirection: 'row',
-    paddingBottom: Spacing.xs,
-    marginBottom: Spacing.xs,
-  },
-  setDetailsColHeader: {
-    color: Colors.textTertiary,
-    fontSize: FontSize.xs,
-    fontWeight: '700',
-    width: 36,
-    textAlign: 'center',
-    letterSpacing: 0.5,
-  },
-  setDetailRow: {
-    flexDirection: 'row',
-    paddingVertical: 3,
-    alignItems: 'center',
-  },
-  setDetailNum: {
-    color: Colors.text,
-    fontSize: FontSize.sm,
-    fontWeight: '800',
-    width: 36,
-    textAlign: 'center',
-  },
-  setDetailValue: {
-    color: Colors.text,
-    fontSize: FontSize.md,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  warmupText: {
-    color: Colors.warning,
-  },
+  moreText: { color: Ink.fg, fontSize: FontSize.sm, fontWeight: '800' },
+  footnote: { color: Ink.soft, fontSize: 12, fontWeight: '600', lineHeight: 18, marginTop: Spacing.sm },
 });
