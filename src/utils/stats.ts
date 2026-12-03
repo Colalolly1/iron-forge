@@ -1,9 +1,8 @@
 // Progress, worked out from the saved workouts each time it is shown.
 // Nothing here writes anything: the workouts are only read.
 
-import { BodyMeasurement, Exercise, MuscleGroup, Workout, WorkoutSet } from '../types';
-import { EXERCISE_MAP, MUSCLE_GROUP_LABELS } from '../data/exercises';
-import { BODY_PART_LABELS, GROUP_MUSCLES, GroupPart, groupOf, muscleOf } from './bodyParts';
+import { BodyMeasurement, Exercise, Workout } from '../types';
+import { EXERCISE_MAP } from '../data/exercises';
 import { estimate1RM } from './helpers';
 
 // ─── Dates ──────────────────────────────────────────────────────────────────
@@ -60,26 +59,10 @@ export const RANGES: { key: RangeKey; label: string; days: number | null }[] = [
 
 export interface Period {
   key: RangeKey;
-  /** How many days it covers. All time runs from the first workout to today. */
-  days: number;
-  /** First day in it. */
+  /** First day in it. All time runs from the first workout. */
   start: Date;
   /** The end of today. */
   end: Date;
-  /** Where the equal stretch just before it starts; all time has nothing before it. */
-  prevStart: Date | null;
-  /**
-   * How many of its days the log covers: counted from the first workout when
-   * that falls inside it, and never under a week. Weekly rates are worked
-   * out over these, so a log three months old doesn't read as a thin year.
-   */
-  loggedDays: number;
-  /**
-   * The log reaches back over the stretch before as well, so the two can be
-   * compared total for total. False when the log starts part-way through it:
-   * half a stretch against a whole one says nothing.
-   */
-  comparable: boolean;
 }
 
 /**
@@ -89,92 +72,17 @@ export interface Period {
  */
 export function periodFor(key: RangeKey, workouts: Workout[], now = new Date()): Period {
   const end = addDays(startOfDay(now), 1);
-  const first = byDate(workouts)[0];
-  const firstDay = first ? startOfDay(new Date(first.startTime)) : null;
-  const daysTo = (from: Date) => Math.round((end.getTime() - from.getTime()) / DAY_MS);
   const days = RANGES.find(r => r.key === key)?.days;
-  if (days) {
-    const start = addDays(end, -days);
-    const prevStart = addDays(start, -days);
-    const loggedDays = firstDay && firstDay.getTime() > start.getTime()
-      ? Math.min(days, Math.max(7, daysTo(firstDay)))
-      : days;
-    // A log that starts a few days into the stretch before still covers it.
-    const slack = Math.min(7, Math.round(days * 0.15));
-    const comparable = !!firstDay && firstDay.getTime() <= addDays(prevStart, slack).getTime();
-    return { key, days, start, end, prevStart, loggedDays, comparable };
-  }
-  const start = firstDay ?? startOfDay(now);
-  const span = Math.max(1, daysTo(start));
-  return { key: 'all', days: span, start, end, prevStart: null, loggedDays: Math.max(7, span), comparable: false };
-}
-
-export function periodTitle(p: Period): string {
-  switch (p.key) {
-    case 'week': return 'Last 7 days';
-    case 'month': return 'Last 30 days';
-    case 'quarter': return 'Last 3 months';
-    case 'year': return 'Last 12 months';
-    default: return 'All time';
-  }
-}
-
-/** What the changes are measured against, in words. */
-export function periodComparedWith(p: Period): string {
-  switch (p.key) {
-    case 'week': return 'the 7 days before';
-    case 'month': return 'the 30 days before';
-    case 'quarter': return 'the 3 months before';
-    case 'year': return 'the 12 months before';
-    default: return 'your first session';
-  }
+  if (days) return { key, start: addDays(end, -days), end };
+  const first = byDate(workouts)[0];
+  return { key: 'all', start: first ? startOfDay(new Date(first.startTime)) : startOfDay(now), end };
 }
 
 const inRange = (w: Workout, start: Date, end: Date) => timeOf(w) >= start.getTime() && timeOf(w) < end.getTime();
 
-// ─── Totals ─────────────────────────────────────────────────────────────────
-
-/** A set that counts: ticked and not a warm-up. The rule a workout's own totals use. */
-export function isWorkingSet(s: WorkoutSet): boolean {
-  return !!s.completed && !s.isWarmup;
-}
-
-export interface Totals {
-  sessions: number;
-  /** Working sets. */
-  sets: number;
-  /** Weight × reps over the working sets. */
-  volume: number;
-  minutes: number;
-  /** Different days trained. */
-  days: number;
-}
-
-function workoutSets(w: Workout): number {
-  const n = (w.exercises ?? []).reduce((sum, e) => sum + (e.sets ?? []).filter(isWorkingSet).length, 0);
-  // A workout whose sets can't be counted keeps the total it was saved with.
-  return n > 0 ? n : (w.totalSets || 0);
-}
-
-function workoutVolume(w: Workout): number {
-  const v = (w.exercises ?? []).reduce(
-    (sum, e) => sum + (e.sets ?? []).filter(isWorkingSet).reduce((s, x) => s + Math.abs(x.weight || 0) * (x.reps || 0), 0), 0);
-  return v > 0 ? v : (w.totalVolume || 0);
-}
-
-export function totalsBetween(workouts: Workout[], start: Date, end: Date): Totals {
-  const days = new Set<number>();
-  const t: Totals = { sessions: 0, sets: 0, volume: 0, minutes: 0, days: 0 };
-  for (const w of workouts) {
-    if (!inRange(w, start, end)) continue;
-    t.sessions += 1;
-    t.sets += workoutSets(w);
-    t.volume += workoutVolume(w);
-    t.minutes += w.duration || 0;
-    days.add(startOfDay(new Date(w.startTime)).getTime());
-  }
-  t.days = days.size;
-  return t;
+/** Workouts started from `start` up to, not including, `end`. */
+export function sessionsBetween(workouts: Workout[], start: Date, end: Date): number {
+  return workouts.reduce((n, w) => n + (inRange(w, start, end) ? 1 : 0), 0);
 }
 
 export interface Change {
@@ -308,92 +216,6 @@ function bestOf(lift: Lift, sessions: LiftSession[]): LiftSession | null {
   return best;
 }
 
-export interface LiftProgress {
-  lift: Lift;
-  /** The session the lift is judged by in this period. */
-  session: LiftSession;
-  now: number;
-  /** What it is measured against; null when the lift is new in this period. */
-  before: number | null;
-  diff: number | null;
-  pct: number | null;
-  /** The period holds the best this lift has ever been, beating an earlier best. */
-  record: boolean;
-  /** Sessions of this lift in the period. */
-  sessions: number;
-}
-
-/**
- * One line per lift trained in the period.
- *
- * Week, month, 3 months, year: the best of the period against the best of
- * the equal stretch before it; when the lift wasn't trained then, against
- * the last session before that.
- *
- * All time: where the lift is now (its latest session) against its first.
- */
-export function liftProgress(lifts: Lift[], p: Period): LiftProgress[] {
-  const out: LiftProgress[] = [];
-  const start = p.start.getTime();
-  const end = p.end.getTime();
-  for (const lift of lifts) {
-    const all = measured(lift).filter(s => s.time < end);
-    const inside = all.filter(s => s.time >= start);
-    if (inside.length === 0) continue;
-
-    let session: LiftSession;
-    let before: number | null;
-    let record = false;
-    if (p.prevStart === null) {
-      session = inside[inside.length - 1];
-      before = inside.length > 1 ? sessionValue(lift, inside[0]) : null;
-    } else {
-      session = bestOf(lift, inside)!;
-      const earlier = all.filter(s => s.time < start);
-      const stretchBefore = earlier.filter(s => s.time >= p.prevStart!.getTime());
-      const ref = bestOf(lift, stretchBefore) ?? earlier[earlier.length - 1] ?? null;
-      before = ref ? sessionValue(lift, ref) : null;
-      const earlierBest = bestOf(lift, earlier);
-      record = !!earlierBest && sessionValue(lift, session)! > sessionValue(lift, earlierBest)!;
-    }
-    const now = sessionValue(lift, session)!;
-    const c = changeFrom(now, before);
-    out.push({ lift, session, now, before, diff: c.diff === null ? null : round1(c.diff), pct: c.pct, record, sessions: inside.length });
-  }
-  // The lifts trained most in the period first.
-  return out.sort((a, b) =>
-    b.sessions - a.sessions || b.lift.sessions.length - a.lift.sessions.length || a.lift.name.localeCompare(b.lift.name));
-}
-
-export interface StrengthSummary {
-  /** Lifts with an estimated 1RM both now and before. */
-  compared: number;
-  /** Their average change, percent. */
-  avgPct: number | null;
-  up: number;
-  same: number;
-  down: number;
-  records: number;
-  /** Lifts with nothing earlier to measure against. */
-  fresh: number;
-}
-
-export function strengthSummary(rows: LiftProgress[]): StrengthSummary {
-  const s: StrengthSummary = { compared: 0, avgPct: null, up: 0, same: 0, down: 0, records: 0, fresh: 0 };
-  let sum = 0;
-  for (const r of rows) {
-    if (r.record) s.records += 1;
-    if (r.diff === null) { s.fresh += 1; continue; }
-    // Only lifts measured by weight are summed up: reps are a different scale.
-    if (r.lift.mode !== 'weight' || r.pct === null) continue;
-    s.compared += 1;
-    sum += r.pct;
-    if (r.diff > 0) s.up += 1; else if (r.diff < 0) s.down += 1; else s.same += 1;
-  }
-  if (s.compared > 0) s.avgPct = sum / s.compared;
-  return s;
-}
-
 /** The latest judged session at or before a moment: what the lift "was" then. */
 export function sessionAsOf(lift: Lift, time: number): LiftSession | null {
   let found: LiftSession | null = null;
@@ -434,42 +256,112 @@ export function liftSummary(lift: Lift, now = new Date()): LiftSummary | null {
   return { latest, previous: all.length > 1 ? all[all.length - 2] : null, best: bestOf(lift, all)!, first: all[0], since };
 }
 
+// ─── Then and now ───────────────────────────────────────────────────────────
+
+export interface LiftChange {
+  lift: Lift;
+  /** Its latest session in the period. */
+  now: LiftSession;
+  nowValue: number;
+  /**
+   * Where it was: its last session before the period; when it has none, its
+   * first session inside the period. Null when it has had one session only.
+   */
+  then: LiftSession | null;
+  thenValue: number | null;
+  /** Now less then, to one decimal: the number the page shows. */
+  diff: number | null;
+  /** The line to draw: `then`, and every session of the period after it. */
+  points: LiftSession[];
+}
+
+/**
+ * One entry per lift trained in the period: where it was against where it is.
+ * The same two numbers whether they are read as a row or drawn as a line.
+ * In the order the change reads down a list: the biggest gain to the biggest
+ * drop. Lifts with nothing to compare yet come last.
+ */
+export function liftChanges(lifts: Lift[], p: Period): LiftChange[] {
+  const start = p.start.getTime();
+  const end = p.end.getTime();
+  const out: LiftChange[] = [];
+  for (const lift of lifts) {
+    const all = measured(lift).filter(s => s.time < end);
+    const inside = all.filter(s => s.time >= start);
+    if (inside.length === 0) continue;
+    const earlier = all.filter(s => s.time < start);
+    const before = earlier[earlier.length - 1] ?? null;
+    const now = inside[inside.length - 1];
+    const then = before ?? (inside.length > 1 ? inside[0] : null);
+    const nowValue = sessionValue(lift, now)!;
+    const thenValue = then ? sessionValue(lift, then)! : null;
+    out.push({
+      lift,
+      now,
+      nowValue,
+      then,
+      thenValue,
+      diff: thenValue === null ? null : round1(nowValue - thenValue),
+      points: before ? [before, ...inside] : inside,
+    });
+  }
+  return out.sort((a, b) =>
+    Number(a.diff === null) - Number(b.diff === null)
+    || (b.diff ?? 0) - (a.diff ?? 0)
+    || a.lift.name.localeCompare(b.lift.name));
+}
+
+export interface StrengthAnswer {
+  /** Lifts with something earlier to measure against. */
+  compared: number;
+  up: number;
+  same: number;
+  down: number;
+  /** Lifts on their first session. */
+  fresh: number;
+}
+
+export function strengthAnswer(rows: LiftChange[]): StrengthAnswer {
+  const a: StrengthAnswer = { compared: 0, up: 0, same: 0, down: 0, fresh: 0 };
+  for (const r of rows) {
+    if (r.diff === null) { a.fresh += 1; continue; }
+    a.compared += 1;
+    if (r.diff > 0) a.up += 1; else if (r.diff < 0) a.down += 1; else a.same += 1;
+  }
+  return a;
+}
+
 // ─── Weeks and months side by side ──────────────────────────────────────────
 
-export type BucketUnit = 'week' | 'month' | 'quarter' | 'year';
+type BucketUnit = 'week' | 'month';
 
-export interface Bucket extends Totals {
+export interface Bucket {
   start: Date;
   end: Date;
   label: string;
-  /** Still running: its numbers are not final. */
+  sessions: number;
+  /** Still running: its number is not final. */
   current: boolean;
 }
 
 function bucketStart(d: Date, unit: BucketUnit, startOfWeek: 0 | 1): Date {
   const x = startOfDay(d);
   if (unit === 'week') return addDays(x, -((x.getDay() - startOfWeek + 7) % 7));
-  if (unit === 'month') return new Date(x.getFullYear(), x.getMonth(), 1);
-  if (unit === 'quarter') return new Date(x.getFullYear(), Math.floor(x.getMonth() / 3) * 3, 1);
-  return new Date(x.getFullYear(), 0, 1);
+  return new Date(x.getFullYear(), x.getMonth(), 1);
 }
 
 function nextBucket(start: Date, unit: BucketUnit, n = 1): Date {
   if (unit === 'week') return addDays(start, 7 * n);
-  if (unit === 'month') return new Date(start.getFullYear(), start.getMonth() + n, 1);
-  if (unit === 'quarter') return new Date(start.getFullYear(), start.getMonth() + 3 * n, 1);
-  return new Date(start.getFullYear() + n, 0, 1);
+  return new Date(start.getFullYear(), start.getMonth() + n, 1);
 }
 
 function bucketLabel(start: Date, unit: BucketUnit, spansYears: boolean): string {
-  const yy = String(start.getFullYear()).slice(2);
   if (unit === 'week') return shortDate(start);
-  if (unit === 'month') return spansYears ? `${MONTHS[start.getMonth()]} ${yy}` : MONTHS[start.getMonth()];
-  if (unit === 'quarter') return `${MONTHS[start.getMonth()]}–${MONTHS[start.getMonth() + 2]} ${yy}`;
-  return String(start.getFullYear());
+  // The year in full: "Oct 25" would read as a day.
+  return spansYears ? `${MONTHS[start.getMonth()]} ${start.getFullYear()}` : MONTHS[start.getMonth()];
 }
 
-/** The last `count` weeks (or months, quarters, years) up to the current one, oldest first. */
+/** The last `count` weeks (or months) up to the current one, oldest first. */
 export function buckets(workouts: Workout[], unit: BucketUnit, count: number, startOfWeek: 0 | 1, now = new Date()): Bucket[] {
   const currentStart = bucketStart(now, unit, startOfWeek);
   const first = nextBucket(currentStart, unit, -(count - 1));
@@ -478,10 +370,10 @@ export function buckets(workouts: Workout[], unit: BucketUnit, count: number, st
   for (let i = 0, start = first; i < count; i++) {
     const end = nextBucket(start, unit);
     out.push({
-      ...totalsBetween(workouts, start, end),
       start,
       end,
       label: bucketLabel(start, unit, spansYears),
+      sessions: sessionsBetween(workouts, start, end),
       current: start.getTime() === currentStart.getTime(),
     });
     start = end;
@@ -489,119 +381,87 @@ export function buckets(workouts: Workout[], unit: BucketUnit, count: number, st
   return out;
 }
 
-/** How a period is laid out side by side: enough weeks or months to see it in context. */
-export function bucketPlan(p: Period, startOfWeek: 0 | 1, now = new Date()): { unit: BucketUnit; count: number; title: string } {
-  switch (p.key) {
-    case 'week': return { unit: 'week', count: 8, title: 'Week by week' };
-    case 'month': return { unit: 'week', count: 12, title: 'Week by week' };
-    case 'quarter': return { unit: 'month', count: 6, title: 'Month by month' };
-    case 'year': return { unit: 'month', count: 12, title: 'Month by month' };
-  }
-  // All time: months while there are few, then quarters, then years.
-  const span = (unit: BucketUnit) => {
-    let n = 1;
-    for (let s = bucketStart(p.start, unit, startOfWeek); nextBucket(s, unit).getTime() <= now.getTime(); s = nextBucket(s, unit)) n++;
-    return n;
-  };
-  const months = span('month');
-  if (months <= 12) return { unit: 'month', count: Math.max(months, 2), title: 'Month by month' };
-  const quarters = span('quarter');
-  if (quarters <= 12) return { unit: 'quarter', count: quarters, title: 'Quarter by quarter' };
-  return { unit: 'year', count: span('year'), title: 'Year by year' };
-}
+// ─── Sessions a week ────────────────────────────────────────────────────────
 
-// ─── Days trained ───────────────────────────────────────────────────────────
-
-export interface DayCell {
-  date: Date;
-  trained: boolean;
-  /** After today: nothing to show yet. */
-  future: boolean;
-}
-
-/** The last `weeks` weeks as columns of seven days (each starting on the week's first day), oldest first. */
-export function trainingDays(workouts: Workout[], weeks: number, startOfWeek: 0 | 1, now = new Date()): DayCell[][] {
-  const trained = new Set(workouts.map(w => startOfDay(new Date(w.startTime)).getTime()));
-  const today = startOfDay(now).getTime();
-  const first = addDays(bucketStart(now, 'week', startOfWeek), -7 * (weeks - 1));
-  return Array.from({ length: weeks }, (_, w) =>
-    Array.from({ length: 7 }, (_, d) => {
-      const date = addDays(first, w * 7 + d);
-      return { date, trained: trained.has(date.getTime()), future: date.getTime() > today };
-    }));
-}
-
-// ─── Sets for each muscle ───────────────────────────────────────────────────
-
-/** Working sets by the muscle each exercise mainly trains. */
-export function muscleSets(workouts: Workout[], start: Date, end: Date): Map<MuscleGroup, number> {
-  const out = new Map<MuscleGroup, number>();
-  for (const w of workouts) {
-    if (!inRange(w, start, end)) continue;
-    for (const we of w.exercises ?? []) {
-      const n = (we.sets ?? []).filter(isWorkingSet).length;
-      const exercise = we.exercise ?? EXERCISE_MAP.get(we.exerciseId);
-      if (n === 0 || !exercise) continue;
-      const m = muscleOf(exercise);
-      out.set(m, (out.get(m) ?? 0) + n);
-    }
-  }
-  return out;
-}
-
-export interface MuscleRow {
+export interface SessionBar {
   key: string;
+  /** "2 Nov" for a week; "Nov" for a month, "Nov 2025" when the months run over two years. */
   label: string;
-  /** A part of the group above it (Lats under Back). */
-  part: boolean;
-  sets: number;
-  /** Sets in the equal stretch before; null for all time. */
-  before: number | null;
+  /** Sessions in the week; for a month, its average a week. */
+  value: number;
+  /** Still running. */
+  current: boolean;
 }
+
+export interface SessionWeeks {
+  unit: 'week' | 'month';
+  /** Oldest first, ending with the week (or month) now running. */
+  bars: SessionBar[];
+  /** Sessions in the calendar week now running. */
+  thisWeek: number;
+  /** Bars that reached the goal. */
+  hit: number;
+  /** Sessions a week over everything shown. */
+  average: number;
+}
+
+/** More weeks than this are shown as months. */
+const MAX_WEEK_BARS = 16;
+const MAX_MONTH_BARS = 24;
 
 /**
- * Sets per muscle for the period: Back, Shoulders and Legs as totals with
- * their parts under them. Muscles with nothing in either stretch still get a
- * row, so what is being skipped shows; Full body and Cardio only when used.
+ * Sessions week by week, to be read against a weekly goal. Calendar weeks,
+ * the same ones the home screen counts: the last 4 for a week, 5 for a
+ * month, 13 for three months; for all time every week since the first
+ * workout, or months once there are too many weeks to draw. It never starts
+ * before the week of the first workout: a week with no log yet was not missed.
  */
-export function muscleRows(workouts: Workout[], p: Period): MuscleRow[] {
-  const now = muscleSets(workouts, p.start, p.end);
-  const prev = p.prevStart ? muscleSets(workouts, p.prevStart, p.start) : null;
-  const rows: MuscleRow[] = [];
-  const count = (map: Map<MuscleGroup, number> | null, ms: MuscleGroup[]) =>
-    map ? ms.reduce((n, m) => n + (map.get(m) ?? 0), 0) : null;
-  const row = (key: string, label: string, ms: MuscleGroup[], part = false): MuscleRow =>
-    ({ key, label, part, sets: count(now, ms)!, before: count(prev, ms) });
+export function sessionWeeks(workouts: Workout[], p: Period, goal: number, startOfWeek: 0 | 1, now = new Date()): SessionWeeks {
+  const thisWeekStart = bucketStart(now, 'week', startOfWeek);
+  const first = byDate(workouts)[0];
+  const firstDay = first ? startOfDay(new Date(first.startTime)) : startOfDay(now);
+  /** Weeks the log covers, counting the one with the first workout and the one now running. */
+  const logged = Math.max(1,
+    Math.round((thisWeekStart.getTime() - bucketStart(firstDay, 'week', startOfWeek).getTime()) / (7 * DAY_MS)) + 1);
+  const asked = p.key === 'week' ? 4
+    : p.key === 'month' ? 5
+    : p.key === 'quarter' ? 13
+    : p.key === 'year' ? 53
+    : logged;
+  const weeks = Math.min(asked, logged);
+  const thisWeek = sessionsBetween(workouts, thisWeekStart, addDays(thisWeekStart, 7));
 
-  const single = (m: MuscleGroup) => rows.push(row(m, MUSCLE_GROUP_LABELS[m], [m]));
-  const group = (g: GroupPart) => {
-    const parts = GROUP_MUSCLES[g];
-    // Back and Shoulders also hold work filed under no one part (rotator cuff, old custom exercises).
-    const general: MuscleGroup[] = g === 'legs' ? [] : [g];
-    rows.push(row(g, BODY_PART_LABELS[g], [...general, ...parts]));
-    for (const m of parts) rows.push(row(m, MUSCLE_GROUP_LABELS[m], [m], true));
-    const other = row(`${g}-other`, 'Other', general, true);
-    if (other.sets > 0 || (other.before ?? 0) > 0) rows.push(other);
-  };
-
-  single('chest');
-  group('back');
-  group('shoulders');
-  single('biceps');
-  single('triceps');
-  single('forearms');
-  group('legs');
-  single('core');
-  for (const m of ['full_body', 'cardio'] as MuscleGroup[]) {
-    const r = row(m, MUSCLE_GROUP_LABELS[m], [m]);
-    if (r.sets > 0 || (r.before ?? 0) > 0) rows.push(r);
+  if (weeks <= MAX_WEEK_BARS) {
+    const bars = buckets(workouts, 'week', weeks, startOfWeek, now)
+      .map(b => ({ key: String(b.start.getTime()), label: b.label, value: b.sessions, current: b.current }));
+    const total = bars.reduce((n, b) => n + b.value, 0);
+    return { unit: 'week', bars, thisWeek, hit: bars.filter(b => b.value >= goal).length, average: total / bars.length };
   }
-  return rows;
-}
 
-/** Is this muscle row a group total (Back, Shoulders, Legs)? */
-export function isGroupRow(r: MuscleRow): boolean {
-  return groupOf(r.key as MuscleGroup) === r.key;
+  // Months: each as its sessions a week, so the same goal still reads across them.
+  const from = p.key === 'all' ? firstDay : new Date(Math.max(p.start.getTime(), firstDay.getTime()));
+  const thisMonth = bucketStart(now, 'month', startOfWeek);
+  const monthsBack = (thisMonth.getFullYear() - from.getFullYear()) * 12 + thisMonth.getMonth() - from.getMonth() + 1;
+  const count = Math.min(MAX_MONTH_BARS, Math.max(2, monthsBack));
+  const today = addDays(startOfDay(now), 1);
+  let sessions = 0;
+  let days = 0;
+  const bars = buckets(workouts, 'month', count, startOfWeek, now).map(b => {
+    // Only the days the log covers: from the first workout, up to today.
+    const covered = Math.round(
+      (Math.min(b.end.getTime(), today.getTime()) - Math.max(b.start.getTime(), firstDay.getTime())) / DAY_MS);
+    const span = Math.max(7, covered);
+    sessions += b.sessions;
+    days += Math.max(0, covered);
+    return { key: String(b.start.getTime()), label: b.label, value: round1(b.sessions / (span / 7)), current: b.current };
+  });
+  return {
+    unit: 'month',
+    bars,
+    thisWeek,
+    hit: bars.filter(b => b.value >= goal).length,
+    average: sessions / (Math.max(7, days) / 7),
+  };
 }
 
 // ─── Body weight ────────────────────────────────────────────────────────────
@@ -634,7 +494,7 @@ export function weightChange(series: WeightPoint[], p: Period): WeightChange {
   const latest = series[series.length - 1] ?? null;
   if (!latest) return { latest: null, from: null, diff: null, points: [] };
   // All time: every weigh-in, the first against the latest.
-  if (p.prevStart === null) {
+  if (p.key === 'all') {
     const first = series.length > 1 ? series[0] : null;
     return { latest, from: first, diff: first ? round1(latest.weight - first.weight) : null, points: series };
   }
