@@ -18,7 +18,17 @@ import { getProfile, saveProfile, getMeasurements, saveMeasurement, deleteMeasur
 import { exportWorkoutsCSV, exportMeasurementsCSV, shareCSV, shareJSON, readPickedFile } from '../utils/export';
 import { exportTemplatesJSON } from '../utils/importTemplates';
 import { registerCustomExercises } from '../data/exercises';
-import { importStrongWorkouts } from '../utils/importStrong';
+import {
+  planImportFromStrong,
+  applyImportFromStrong,
+  undoImportFromStrong,
+  describePlan,
+  describeMapping,
+  describeNothing,
+  describeDone,
+  describeTooBig,
+  StrongPlan,
+} from '../utils/importStrong';
 import * as DocumentPicker from 'expo-document-picker';
 import { generateId } from '../utils/helpers';
 import { UserProfile, BodyMeasurement } from '../types';
@@ -61,6 +71,46 @@ export function ProfileScreen({ navigation }: any) {
     setNewMeasurement({});
     setShowMeasurementForm(false);
     loadData();
+  };
+
+  const confirmStrongImport = (plan: StrongPlan) => {
+    Alert.alert('Import from Strong?', describePlan(plan), [
+      {
+        text: 'Exercises',
+        onPress: () =>
+          Alert.alert('Strong → GymApp', describeMapping(plan), [
+            { text: 'Back', onPress: () => confirmStrongImport(plan) },
+          ]),
+      },
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: `Import ${plan.toAdd.length}`,
+        onPress: async () => {
+          try {
+            const snapshot = await applyImportFromStrong(plan);
+            loadData();
+            Alert.alert('Import complete', describeDone(plan), [
+              {
+                text: 'Undo',
+                style: 'destructive',
+                onPress: async () => {
+                  try {
+                    await undoImportFromStrong(snapshot);
+                    loadData();
+                    Alert.alert('Import undone', 'Your log is as it was before the import.');
+                  } catch (e: any) {
+                    Alert.alert('Undo failed', e.message || 'Could not undo the import.');
+                  }
+                },
+              },
+              { text: 'OK' },
+            ]);
+          } catch (e: any) {
+            Alert.alert('Import failed', e.message || 'Could not save the import.');
+          }
+        },
+      },
+    ]);
   };
 
   if (!profile) return null;
@@ -437,15 +487,17 @@ export function ProfileScreen({ navigation }: any) {
                 if (result.canceled || !result.assets?.[0]) return;
                 const asset = result.assets[0];
                 const csvContent = await readPickedFile(asset.uri);
-                const { imported, unmatchedExercises } = await importStrongWorkouts(csvContent);
-                let msg = `Successfully imported ${imported} workout${imported !== 1 ? 's' : ''}.`;
-                if (unmatchedExercises.length > 0) {
-                  msg += `\n\n${unmatchedExercises.length} exercise${unmatchedExercises.length !== 1 ? 's' : ''} couldn't be matched and were added as custom:\n${unmatchedExercises.slice(0, 5).join('\n')}`;
-                  if (unmatchedExercises.length > 5) msg += `\n...and ${unmatchedExercises.length - 5} more`;
+                // Nothing is saved until the plan has been shown and accepted.
+                const plan = await planImportFromStrong(csvContent);
+                if (plan.toAdd.length === 0) {
+                  Alert.alert('Nothing to import', describeNothing(plan));
+                } else if (plan.tooBig) {
+                  Alert.alert("Can't import", describeTooBig(plan));
+                } else {
+                  confirmStrongImport(plan);
                 }
-                Alert.alert('Import Complete', msg);
               } catch (e: any) {
-                Alert.alert('Import Failed', e.message || 'Could not read the file.');
+                Alert.alert("Can't import", e.message || 'Could not read the file.');
               }
             }}
             style={styles.toolRow}

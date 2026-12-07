@@ -7,7 +7,7 @@ import {
   UserProfile,
   Exercise,
 } from '../types';
-import { estimate1RM } from './helpers';
+import { estimate1RM, SAFE_VALUE_BYTES, utf8Length } from './helpers';
 
 const KEYS = {
   WORKOUTS: '@ironforge/workouts',
@@ -49,6 +49,12 @@ async function getJSONOrNull<T>(key: string): Promise<T | null> {
 async function setJSON(key: string, data: unknown): Promise<void> {
   await AsyncStorage.setItem(key, JSON.stringify(data));
 }
+
+function timeOf(w: Workout): number {
+  const t = Date.parse(w.startTime);
+  return Number.isFinite(t) ? t : 0;
+}
+const byNewestFirst = (a: Workout, b: Workout) => timeOf(b) - timeOf(a);
 
 // ─── Workouts ────────────────────────────────────────────────
 
@@ -291,7 +297,8 @@ export interface PreviousSetData {
 }
 
 export async function getPreviousExerciseData(exerciseId: string): Promise<PreviousSetData[]> {
-  const workouts = await getWorkouts();
+  // Newest first by date, whatever order they were saved in.
+  const workouts = [...(await getWorkouts())].sort(byNewestFirst);
   // Find the most recent workout where this exercise was actually performed (had completed sets).
   // Skip workouts where the exercise was added but skipped (no completed working sets).
   for (const w of workouts) {
@@ -431,6 +438,87 @@ export async function rebuildAllPRs(): Promise<number> {
   const prs = Object.values(bestPRs);
   await setJSON(KEYS.PRS, prs);
   return prs.length;
+}
+
+// ─── Importing many workouts at once ────────────────────────
+
+/** The saved values an import changes, exactly as they were before it. */
+export interface ImportSnapshot {
+  workouts: string | null;
+  customExercises: string | null;
+  prs: string | null;
+}
+
+/**
+ * Adds workouts, and the new exercises they use, in one save, kept newest first
+ * with the rest of the log. A workout whose id is already in the log is left
+ * out. If any step fails, everything is put back exactly as it was.
+ */
+export async function addImportedWorkouts(add: Workout[], newExercises: Exercise[]): Promise<ImportSnapshot> {
+  const snapshot: ImportSnapshot = {
+    workouts: await AsyncStorage.getItem(KEYS.WORKOUTS),
+    customExercises: await AsyncStorage.getItem(KEYS.CUSTOM_EXERCISES),
+    prs: await AsyncStorage.getItem(KEYS.PRS),
+  };
+  // Both throw before anything is written if what's saved can't be read.
+  const workouts = await getWorkouts();
+  const custom = await getCustomExercises();
+
+  const haveWorkout = new Set(workouts.map(w => w.id));
+  const merged = [...workouts, ...add.filter(w => !haveWorkout.has(w.id))].sort(byNewestFirst);
+  const json = JSON.stringify(merged);
+  const bytes = utf8Length(json);
+  if (bytes > SAFE_VALUE_BYTES) {
+    const mb = (n: number) => (n / 1e6).toFixed(1);
+    throw new Error(`This would make your log ${mb(bytes)} MB, more than the ${mb(SAFE_VALUE_BYTES)} MB the phone can safely keep in one place. Nothing was imported.`);
+  }
+  const haveExercise = new Set(custom.map(e => e.id));
+  const freshExercises = newExercises.filter(e => !haveExercise.has(e.id));
+
+  try {
+    if (freshExercises.length > 0) await setJSON(KEYS.CUSTOM_EXERCISES, [...freshExercises, ...custom]);
+    await AsyncStorage.setItem(KEYS.WORKOUTS, json);
+    // A value the phone can't read back must not stay saved.
+    if ((await AsyncStorage.getItem(KEYS.WORKOUTS)) !== json) throw new Error('The log read back differently.');
+    await rebuildAllPRs();
+  } catch {
+    try {
+      await restoreImportSnapshot(snapshot);
+    } catch {
+      throw new Error("The import couldn't be saved, and putting your log back failed too. Don't log anything until this is looked at.");
+    }
+    throw new Error("The import couldn't be saved, so it was undone. Your log is as it was.");
+  }
+  return snapshot;
+}
+
+/**
+ * Puts the values an import changed back exactly as they were. Each value is
+ * tried even if another fails, and one that is already as it was isn't rewritten.
+ */
+export async function restoreImportSnapshot(s: ImportSnapshot): Promise<void> {
+  const values: [string, string | null][] = [
+    [KEYS.WORKOUTS, s.workouts],
+    [KEYS.CUSTOM_EXERCISES, s.customExercises],
+    [KEYS.PRS, s.prs],
+  ];
+  let failure: unknown = null;
+  for (const [key, raw] of values) {
+    let now: string | null | undefined;
+    try {
+      now = await AsyncStorage.getItem(key);
+    } catch {
+      now = undefined; // can't be read: write it back regardless
+    }
+    if (now === raw) continue;
+    try {
+      if (raw === null) await AsyncStorage.removeItem(key);
+      else await AsyncStorage.setItem(key, raw);
+    } catch (e) {
+      failure = e;
+    }
+  }
+  if (failure) throw failure;
 }
 
 // ─── Backup & Restore ────────────────────────────────────────

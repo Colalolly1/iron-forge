@@ -50,7 +50,8 @@ export function HomeScreen({ navigation }: any) {
     const [ws, p, prs, ts, ov] = await Promise.all([getWorkouts(), getProfile(), getPRs(), getTemplates(), getPlanOverrides()]);
     setTemplates(ts);
     setOverrides(ov);
-    setWorkouts(ws);
+    // Newest first by date, whatever order they were saved in: Recent shows the first five.
+    setWorkouts([...ws].sort((a, b) => (Date.parse(b.startTime) || 0) - (Date.parse(a.startTime) || 0)));
     setProfile(p);
 
     // Calculate stats
