@@ -9,6 +9,8 @@ import {
   Switch,
   Alert,
   Platform,
+  AppState,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,6 +32,7 @@ import {
   StrongPlan,
 } from '../utils/importStrong';
 import * as DocumentPicker from 'expo-document-picker';
+import * as Notifications from 'expo-notifications';
 import { generateId } from '../utils/helpers';
 import { UserProfile, BodyMeasurement } from '../types';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
@@ -45,6 +48,31 @@ export function ProfileScreen({ navigation }: any) {
   useEffect(() => {
     loadData();
   }, []);
+
+  // Once notifications have been refused Android never asks again, and the rest
+  // timer goes quiet outside the app with no sign why. Checked again on return
+  // from the phone's settings.
+  const [notificationsOff, setNotificationsOff] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const check = () =>
+      Notifications.getPermissionsAsync()
+        .then(p => setNotificationsOff(!p.granted))
+        .catch(() => {});
+    check();
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') check();
+    });
+    return () => sub.remove();
+  }, []);
+
+  // Straight to this app's notification switch; the app's info page if that fails.
+  // The package name never changes: a new one would be a different app without the log.
+  const openNotificationSettings = () => {
+    Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [
+      { key: 'android.provider.extra.APP_PACKAGE', value: 'com.ironforge.app' },
+    ]).catch(() => Linking.openSettings().catch(() => {}));
+  };
 
   const loadData = async () => {
     const [p, m] = await Promise.all([getProfile(), getMeasurements()]);
@@ -300,6 +328,14 @@ export function ProfileScreen({ navigation }: any) {
               thumbColor={Colors.text}
             />
           </View>
+
+          {notificationsOff && (
+            <Pressable onPress={openNotificationSettings} style={styles.notice}>
+              <Text style={styles.noticeText}>
+                Notifications are off, so the buzz and bell only work while the app is open. Tap to turn them on.
+              </Text>
+            </Pressable>
+          )}
         </Card>
 
         {/* Body Measurements */}
@@ -682,6 +718,18 @@ const styles = StyleSheet.create({
   },
   sublabel: {
     color: Colors.textSecondary,
+    fontSize: FontSize.sm,
+    fontWeight: '500',
+  },
+  notice: {
+    marginTop: Spacing.sm,
+    padding: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.text,
+    borderRadius: BorderRadius.sm,
+  },
+  noticeText: {
+    color: Colors.text,
     fontSize: FontSize.sm,
     fontWeight: '500',
   },
