@@ -93,7 +93,7 @@ function axisTicks(min: number, max: number, steps = 3): number[] {
   return ticks;
 }
 
-const trim = (n: number) => String(Math.round(n * 10) / 10);
+const trim = (n: number) => String(Math.round(n * 10) / 10).replace('-', '−');
 
 /**
  * One white line, spaced by date so a gap in training shows as a gap. The

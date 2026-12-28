@@ -3,7 +3,7 @@
 
 import { BodyMeasurement, Exercise, Workout } from '../types';
 import { EXERCISE_MAP } from '../data/exercises';
-import { estimate1RM } from './helpers';
+import { countedWeight, estimate1RM, isAssisted } from './helpers';
 
 // ─── Dates ──────────────────────────────────────────────────────────────────
 // Local days throughout: a workout at 11pm belongs to that evening.
@@ -120,6 +120,12 @@ export interface LiftSession {
   topReps: number;
   /** Most reps in one working set: what counts for a lift done without weight. */
   bestReps: number;
+  /**
+   * The heaviest working set, counting help as a minus: -20 beats -27, and 0
+   * is no help at all. Most reps at that weight. What counts for an assisted lift.
+   */
+  topLoad: number | null;
+  topLoadReps: number;
   /** Ticked sets in the order they were done, warm-ups included. */
   sets: LiftSet[];
   workingSets: number;
@@ -127,9 +133,10 @@ export interface LiftSession {
 
 /**
  * How a lift's progress is measured: by estimated 1RM once any set has had
- * weight on it, by reps when it never has (push-ups), not at all for timed work.
+ * weight on it, by the help used when it is an assisted lift, by reps when it
+ * has never had either (push-ups), not at all for timed work.
  */
-export type LiftMode = 'weight' | 'reps' | 'none';
+export type LiftMode = 'weight' | 'assisted' | 'reps' | 'none';
 
 export interface Lift {
   exerciseId: string;
@@ -144,8 +151,23 @@ export interface Lift {
 /** The number a session is judged by, in its lift's mode; null when it has none. */
 export function sessionValue(lift: Lift, s: LiftSession): number | null {
   if (lift.mode === 'weight') return s.e1rm;
+  if (lift.mode === 'assisted') return s.topLoad;
   if (lift.mode === 'reps') return s.bestReps > 0 ? s.bestReps : null;
   return null;
+}
+
+/**
+ * Assisted by name, once any help has been logged; or by its numbers, when a
+ * plain lift is logged with minus weights. One stray minus among ordinary
+ * sessions is a slip of the key, not an assisted lift.
+ */
+function measuredByHelp(lift: Lift): boolean {
+  const worked = (test: (weight: number) => boolean) =>
+    lift.sessions.filter(s => s.sets.some(x => !x.warmup && x.reps > 0 && test(x.weight))).length;
+  const minus = worked(w => w < 0);
+  const plus = worked(w => w > 0);
+  if (isAssisted(lift.exerciseId, lift.name)) return minus + plus > 0;
+  return minus >= 2 || (minus === 1 && plus + worked(w => w === 0) === 0);
 }
 
 /** Every exercise ever logged, with one entry per workout it appeared in. */
@@ -168,10 +190,11 @@ export function buildLifts(workouts: Workout[]): Lift[] {
       // The same exercise twice in one workout is one session.
       let session = today.get(id);
       if (!session) {
-        session = { workoutId: w.id, date: w.startTime, time: timeOf(w), e1rm: null, topWeight: 0, topReps: 0, bestReps: 0, sets: [], workingSets: 0 };
+        session = { workoutId: w.id, date: w.startTime, time: timeOf(w), e1rm: null, topWeight: 0, topReps: 0, bestReps: 0, topLoad: null, topLoadReps: 0, sets: [], workingSets: 0 };
         today.set(id, session);
         lift.sessions.push(session);
       }
+      const assisted = isAssisted(id, we.exercise?.name ?? EXERCISE_MAP.get(id)?.name);
       for (const s of ticked) {
         const weight = s.weight || 0;
         const reps = s.reps || 0;
@@ -179,6 +202,11 @@ export function buildLifts(workouts: Workout[]): Lift[] {
         if (s.isWarmup) continue;
         session.workingSets += 1;
         if (reps > session.bestReps) session.bestReps = reps;
+        const load = countedWeight(weight, assisted);
+        if (reps > 0 && (session.topLoad === null || load > session.topLoad || (load === session.topLoad && reps > session.topLoadReps))) {
+          session.topLoad = load;
+          session.topLoadReps = reps;
+        }
         if (weight > 0 && reps > 0) {
           const e = estimate1RM(weight, reps);
           if (session.e1rm === null || e > session.e1rm || (e === session.e1rm && weight > session.topWeight)) {
@@ -193,11 +221,12 @@ export function buildLifts(workouts: Workout[]): Lift[] {
 
   for (const lift of lifts.values()) {
     for (const s of lift.sessions) if (s.e1rm !== null) s.e1rm = round1(s.e1rm);
-    lift.mode = lift.sessions.some(s => s.e1rm !== null) ? 'weight'
-      : lift.sessions.some(s => s.bestReps > 0) ? 'reps'
-      : 'none';
     // Its name as last logged: a rename rewrites every saved copy, so that is the current one.
     lift.name = lift.exercise?.name ?? EXERCISE_MAP.get(lift.exerciseId)?.name ?? lift.exerciseId;
+    lift.mode = measuredByHelp(lift) ? 'assisted'
+      : lift.sessions.some(s => s.e1rm !== null) ? 'weight'
+      : lift.sessions.some(s => s.bestReps > 0) ? 'reps'
+      : 'none';
   }
   return Array.from(lifts.values());
 }
@@ -344,7 +373,7 @@ export interface Bucket {
   current: boolean;
 }
 
-function bucketStart(d: Date, unit: BucketUnit, startOfWeek: 0 | 1): Date {
+export function bucketStart(d: Date, unit: BucketUnit, startOfWeek: 0 | 1): Date {
   const x = startOfDay(d);
   if (unit === 'week') return addDays(x, -((x.getDay() - startOfWeek + 7) % 7));
   return new Date(x.getFullYear(), x.getMonth(), 1);

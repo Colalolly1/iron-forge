@@ -60,12 +60,28 @@ export function calculateVolume(sets: WorkoutSet[]): number {
 /** Reps past this add nothing to a one-rep-max estimate: it stops being reliable. */
 export const E1RM_REP_CAP = 12;
 
+/** True for a lift whose machine or band takes weight off you, e.g. Assisted Pull-Up. */
+export function isAssisted(exerciseId: string | undefined, name: string | undefined): boolean {
+  return /\bassist/i.test(`${exerciseId ?? ''} ${name ?? ''}`);
+}
+
+/**
+ * The weight a set counts for. On an assisted lift the number is help, logged
+ * by some with the minus and by some without; it always counts as a minus.
+ */
+export function countedWeight(weight: number, assisted: boolean): number {
+  return assisted && weight > 0 ? -weight : weight;
+}
+
 /**
  * Estimated one-rep max (Epley): the one formula used for records, charts and
- * tables, so they always agree. A single rep is the weight itself.
+ * tables, so they always agree. A single rep is the weight itself. A minus
+ * weight is help, and stays as it is: less help is better, and multiplying it
+ * by the reps would make every extra rep look like a step back.
  */
 export function estimate1RM(weight: number, reps: number): number {
   if (reps <= 0) return 0;
+  if (weight < 0) return weight;
   if (reps === 1) return weight;
   return weight * (1 + Math.min(reps, E1RM_REP_CAP) / 30);
 }

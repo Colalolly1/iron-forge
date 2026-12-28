@@ -16,12 +16,13 @@ The app shows up on the phone as **GymApp** (that is its display name in `app.js
 - **Rest timer that survives the phone**: it runs off an end timestamp, not a counting loop, so it stays accurate after the app is backgrounded. With the app open it rings an in-app bell and vibrates. With the app closed, a scheduled notification does the same with a custom bell sound. Extending the timer reschedules that notification. Sound and vibration have their own switches, and each exercise can have its own rest time.
 - **Saved mid-workout**: the active workout is written to storage as you go and restored on launch. Finishing is guarded against a double tap saving the workout twice.
 - **History and detail**: newest workout first, with the start time on every row. Open any workout for the full breakdown.
-- **Stats**: one lift at a time, with its estimated one-rep max over time as a graph or as numbers, plus sessions a week and body weight. Personal records are detected and can be rebuilt from history.
+- **Stats**: one lift at a time, with its estimated one-rep max over time as a graph or as numbers (assisted lifts go by how little help you used), plus sessions a week and body weight. Personal records are detected and can be rebuilt from history.
 - **Tools**: a 1RM calculator (Epley, Brzycki, Lombardi and O'Connor, averaged) and a plate calculator for lbs or kg bars.
-- **Exercise library**: about 550 built-in exercises, plus your own custom ones. Notes per exercise, and a history view per exercise.
+- **Exercise library**: about 550 built-in exercises, plus your own custom ones. Notes per exercise, a separate note that shows only the next time you do it, and a history view per exercise.
 - **Import and export, no lock-in**:
   - Import a workout CSV from the Strong app. Exercises are matched by exact name or a checked list of Strong's names, and any others are added as custom exercises. Before anything is saved it shows what will be added and where each exercise goes. Workouts already in your log are left out, and the import can be undone.
-  - Export workout history as CSV in a Strong-compatible format. Duration is included so a re-import keeps it. Only completed sets are written.
+  - Export one session, a week, a month, a year or everything, and either save it to the phone's Downloads folder or share it.
+  - Workouts go out as CSV in a Strong-compatible format. Duration is included so a re-import keeps it. Only completed sets are written.
   - Export body measurements as CSV.
   - Export and import templates and custom exercises as JSON, to share between phones.
   - Back up all data to a single JSON file and restore from it.

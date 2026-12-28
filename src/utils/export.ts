@@ -1,47 +1,17 @@
 import { Paths, File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { requireOptionalNativeModule } from 'expo';
 import { Alert } from 'react-native';
-import { Workout, BodyMeasurement } from '../types';
+import { BodyMeasurement } from '../types';
+import { escapeCsv } from './exportWorkouts';
 
-function escapeCsv(val: string): string {
-  if (val.includes(',') || val.includes('"') || val.includes('\n')) {
-    return `"${val.replace(/"/g, '""')}"`;
-  }
-  return val;
-}
+/** modules/save-to-downloads: only there in the Android build. */
+const Downloads = requireOptionalNativeModule<{
+  save(name: string, mimeType: string, text: string): Promise<string>;
+}>('SaveToDownloads');
 
-export function exportWorkoutsCSV(workouts: Workout[], unit: string): string {
-  // Strong app compatible format — one row per set
-  // Duration is Strong's own column ("1h 5m"); without it a re-import gives every workout 0 minutes.
-  const header = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE';
-  const rows: string[] = [];
-  workouts.forEach(w => {
-    const date = new Date(w.startTime).toISOString().replace('T', ' ').slice(0, 19);
-    const mins = Math.max(0, Math.round(w.duration ?? 0));
-    const duration = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
-    w.exercises.forEach(e => {
-      // Only sets that were done; warm-ups are "W", as in Strong. Weights go out as logged,
-      // so assisted lifts keep their minus sign.
-      e.sets.filter(s => s.completed).forEach(s => {
-        rows.push([
-          date,
-          escapeCsv(w.name),
-          duration,
-          escapeCsv(e.exercise.name),
-          s.isWarmup ? 'W' : String(s.setNumber),
-          String(s.weight || 0),
-          s.reps > 0 ? String(s.reps) : '0',
-          s.distance ? String(s.distance) : '0',
-          s.seconds ? String(s.seconds) : '0',
-          escapeCsv(e.notes ?? ''),
-          escapeCsv(w.notes ?? ''),
-          s.rpe ? String(s.rpe) : '',
-        ].join(','));
-      });
-    });
-  });
-  return [header, ...rows].join('\n');
-}
+export const CSV = 'text/csv';
+export const JSON_FILE = 'application/json';
 
 export function exportMeasurementsCSV(
   measurements: BodyMeasurement[],
@@ -88,7 +58,8 @@ export function exportMeasurementsCSV(
   return [header, ...rows].join('\n');
 }
 
-async function shareFile(content: string, filename: string, mimeType: string): Promise<void> {
+/** Opens the phone's share sheet: email, Claude and so on. */
+export async function shareFile(content: string, filename: string, mimeType: string): Promise<void> {
   const file = new File(Paths.cache, filename);
   try { file.delete(); } catch {}
   file.create();
@@ -105,12 +76,27 @@ async function shareFile(content: string, filename: string, mimeType: string): P
   });
 }
 
-export async function shareJSON(jsonContent: string, filename: string): Promise<void> {
-  await shareFile(jsonContent, filename, 'application/json');
+/** Saves a file in the phone's Downloads folder and gives back the name it got there. */
+export async function saveToPhone(content: string, filename: string, mimeType: string): Promise<string> {
+  if (!Downloads) throw new Error("Saving to the phone isn't available here. Use Share instead.");
+  return Downloads.save(filename, mimeType, content);
 }
 
-export async function shareCSV(csvContent: string, filename: string): Promise<void> {
-  await shareFile(csvContent, filename, 'text/csv');
+/** Asks where a file should go, then puts it there. */
+export function saveOrShare(title: string, content: string, filename: string, mimeType: string): void {
+  const failed = (e: any) => Alert.alert('Export failed', e?.message || 'The file could not be made.');
+  Alert.alert(title, 'Save it on this phone, or share it with another app?', [
+    { text: 'Share', onPress: () => { shareFile(content, filename, mimeType).catch(failed); } },
+    { text: 'Cancel', style: 'cancel' },
+    {
+      text: 'Save to phone',
+      onPress: () => {
+        saveToPhone(content, filename, mimeType)
+          .then(name => Alert.alert('Saved', `It's in your Downloads folder as ${name}.`))
+          .catch(failed);
+      },
+    },
+  ]);
 }
 
 export async function readPickedFile(uri: string): Promise<string> {

@@ -345,11 +345,20 @@ export function WorkoutDetailScreen({ route, navigation }: any) {
                 </View>
               )}
 
+              {!editing && !!we.nextNote && (
+                <Text style={styles.nextNote}>
+                  <Text style={styles.nextNoteLabel}>Note for the next session: </Text>
+                  {we.nextNote}
+                </Text>
+              )}
+
               <View style={styles.setsTable}>
                 {(() => {
                   const hasDistance = we.sets.some(s => s.distance && s.distance > 0);
                   const hasSeconds = we.sets.some(s => s.seconds && s.seconds > 0);
-                  const hasWeight = we.sets.some(s => s.weight > 0) || editing;
+                  // A minus is help on an assisted lift: a weight like any other, but with no 1RM.
+                  const hasWeight = we.sets.some(s => !!s.weight) || editing;
+                  const hasE1RM = we.sets.some(s => s.weight > 0);
                   return (
                     <>
                       <View style={styles.tableHeader}>
@@ -366,7 +375,7 @@ export function WorkoutDetailScreen({ route, navigation }: any) {
                         {!editing && hasSeconds && (
                           <Text style={[styles.colH, { flex: 1 }]}>TIME</Text>
                         )}
-                        {!editing && hasWeight && (
+                        {!editing && hasE1RM && (
                           <Text style={[styles.colH, { flex: 1 }]}>1RM</Text>
                         )}
                         {editing && <View style={{ width: 30 }} />}
@@ -384,13 +393,9 @@ export function WorkoutDetailScreen({ route, navigation }: any) {
                               <Text style={[styles.cell, { width: 30 }]}>
                                 {set.isWarmup ? 'W' : set.setNumber}
                               </Text>
-                              <TextInput
-                                style={[styles.editInput, { flex: 1 }]}
-                                value={set.weight > 0 ? String(set.weight) : ''}
-                                onChangeText={v => updateSet(we.id, set.id, 'weight', v)}
-                                keyboardType="numeric"
-                                placeholder="0"
-                                placeholderTextColor={Colors.textTertiary}
+                              <WeightInput
+                                value={set.weight}
+                                onChange={v => updateSet(we.id, set.id, 'weight', v)}
                               />
                               <TextInput
                                 style={[styles.editInput, { flex: 1 }]}
@@ -425,7 +430,7 @@ export function WorkoutDetailScreen({ route, navigation }: any) {
                             </Text>
                             {hasWeight && (
                               <Text style={[styles.cell, styles.weightCell, { flex: 1 }]}>
-                                {set.weight > 0 ? formatWeight(set.weight, unit) : '—'}
+                                {set.weight ? formatWeight(set.weight, unit) : '—'}
                               </Text>
                             )}
                             <Text style={[styles.cell, { flex: 1 }]}>
@@ -449,7 +454,7 @@ export function WorkoutDetailScreen({ route, navigation }: any) {
                                   : '—'}
                               </Text>
                             )}
-                            {hasWeight && (
+                            {hasE1RM && (
                               <Text style={[styles.cell, styles.e1rmCell, { flex: 1 }]}>
                                 {e1rm > 0 ? formatWeight(Math.round(e1rm), unit) : '—'}
                               </Text>
@@ -475,9 +480,30 @@ export function WorkoutDetailScreen({ route, navigation }: any) {
           );
         })}
 
+        {!editing && (
+          <Pressable onPress={() => navigation.navigate('Export', { workoutId })} style={styles.exportBtn}>
+            <Text style={styles.exportText}>Export this session</Text>
+          </Pressable>
+        )}
+
         <View style={{ height: 40 }} />
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** Keeps what is being typed as typed, so a leading minus or a decimal point isn't lost halfway. */
+function WeightInput({ value, onChange }: { value: number; onChange: (text: string) => void }) {
+  const [text, setText] = useState(value ? String(value) : '');
+  return (
+    <TextInput
+      style={[styles.editInput, { flex: 1 }]}
+      value={text}
+      onChangeText={t => { setText(t); onChange(t); }}
+      keyboardType="numeric"
+      placeholder="0"
+      placeholderTextColor={Colors.textTertiary}
+    />
   );
 }
 
@@ -578,6 +604,8 @@ const styles = StyleSheet.create({
   setsTable: {
     gap: 2,
   },
+  nextNote: { color: Colors.text, fontSize: FontSize.sm, fontWeight: '500', lineHeight: 20 },
+  nextNoteLabel: { fontWeight: '800' },
   tableHeader: {
     flexDirection: 'row',
     paddingVertical: Spacing.xs,
@@ -641,6 +669,14 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     marginTop: Spacing.xs,
   },
+  exportBtn: {
+    borderWidth: 1.5,
+    borderColor: Colors.text,
+    borderRadius: BorderRadius.sm,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  exportText: { color: Colors.text, fontSize: FontSize.md, fontWeight: '700' },
   addSetText: {
     color: Colors.primary,
     fontSize: FontSize.sm,

@@ -16,8 +16,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
-import { getProfile, saveProfile, getMeasurements, saveMeasurement, deleteMeasurement, getWorkouts, clearAllData, rebuildAllPRs, exportAllData, importAllData, getCustomExercises } from '../utils/storage';
-import { exportWorkoutsCSV, exportMeasurementsCSV, shareCSV, shareJSON, readPickedFile } from '../utils/export';
+import { getProfile, saveProfile, getMeasurements, saveMeasurement, deleteMeasurement, clearAllData, rebuildAllPRs, exportAllData, importAllData, getCustomExercises } from '../utils/storage';
+import { exportMeasurementsCSV, saveOrShare, readPickedFile, CSV, JSON_FILE } from '../utils/export';
 import { exportTemplatesJSON } from '../utils/importTemplates';
 import { registerCustomExercises } from '../data/exercises';
 import {
@@ -456,35 +456,23 @@ export function ProfileScreen({ navigation }: any) {
           </Pressable>
 
           <Pressable
-            onPress={async () => {
-              try {
-                const workouts = await getWorkouts();
-                if (workouts.length === 0) {
-                  Alert.alert('No Data', 'Complete some workouts first to export.');
-                  return;
-                }
-                const csv = exportWorkoutsCSV(workouts, profile.weightUnit);
-                await shareCSV(csv, 'ironforge-workouts.csv');
-              } catch (e: any) {
-                Alert.alert('Export Failed', e.message || 'Could not export workout history.');
-              }
-            }}
+            onPress={() => navigation.navigate('Export')}
             style={styles.toolRow}
           >
             <Ionicons name="download-outline" size={22} color={Colors.accent} />
-            <Text style={styles.toolText}>Export Workout History</Text>
+            <Text style={styles.toolText}>Export Workouts</Text>
             <Ionicons name="chevron-forward" size={20} color={Colors.textTertiary} />
           </Pressable>
 
           <Pressable
-            onPress={async () => {
+            onPress={() => {
               try {
                 if (measurements.length === 0) {
                   Alert.alert('No Data', 'Add some body measurements first to export.');
                   return;
                 }
                 const csv = exportMeasurementsCSV(measurements, profile.weightUnit, profile.measurementUnit);
-                await shareCSV(csv, 'ironforge-measurements.csv');
+                saveOrShare('Body measurements', csv, 'gymapp-measurements.csv', CSV);
               } catch (e: any) {
                 Alert.alert('Export Failed', e.message || 'Could not export measurements.');
               }
@@ -501,7 +489,7 @@ export function ProfileScreen({ navigation }: any) {
               try {
                 const json = await exportTemplatesJSON();
                 const date = new Date().toISOString().slice(0, 10);
-                await shareJSON(json, `ironforge-templates-${date}.json`);
+                saveOrShare('Templates and exercises', json, `gymapp-templates-${date}.json`, JSON_FILE);
               } catch (e: any) {
                 Alert.alert('Export Failed', e.message || 'Could not export templates.');
               }
@@ -553,7 +541,7 @@ export function ProfileScreen({ navigation }: any) {
               try {
                 const json = await exportAllData();
                 const date = new Date().toISOString().slice(0, 10);
-                await shareJSON(json, `ironforge-backup-${date}.json`);
+                saveOrShare('Backup of everything', json, `gymapp-backup-${date}.json`, JSON_FILE);
               } catch (e: any) {
                 Alert.alert('Backup Failed', e.message || 'Could not export data.');
               }

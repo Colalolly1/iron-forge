@@ -75,6 +75,8 @@ export interface WorkoutExercise {
   exercise: Exercise;
   sets: WorkoutSet[];
   notes?: string;
+  /** Written in this workout, shown the next time the exercise is done, and only then. */
+  nextNote?: string;
   supersetGroupId?: string;
   order: number;
   /** Which target this exercise was chosen for (target templates only). */

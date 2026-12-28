@@ -34,7 +34,7 @@ const remembered: { range: RangeKey; view: ViewKind; liftId: string | null } = {
   liftId: null,
 };
 
-const trim = (n: number) => String(Math.round(n * 10) / 10);
+const trim = (n: number) => String(Math.round(n * 10) / 10).replace('-', '−');
 const signed = (n: number) => (n > 0 ? `+${trim(n)}` : n < 0 ? `−${trim(-n)}` : '0');
 /** A rate: whole when it is, one decimal otherwise. */
 const rate = (n: number) => (Number.isInteger(Math.round(n * 10) / 10) ? String(Math.round(n)) : n.toFixed(1));
@@ -56,8 +56,14 @@ function answerWords(a: StrengthAnswer): string {
   return `Up on ${a.up} of ${total} lift${total === 1 ? '' : 's'}`;
 }
 
-/** "67.5 kg", or "12 reps" for a lift done without weight. */
+/**
+ * "67.5 kg", or "12 reps" for a lift done without weight. An assisted lift
+ * gives its help and the reps done with it: "−27 kg × 8".
+ */
 function amount(row: LiftChange, value: number, unit: string): string {
+  if (row.lift.mode === 'assisted') {
+    return `${value === 0 ? 'No help' : `${trim(value)} ${unit}`} × ${row.now.topLoadReps}`;
+  }
   return row.lift.mode === 'weight' ? `${trim(value)} ${unit}` : `${trim(value)} ${value === 1 ? 'rep' : 'reps'}`;
 }
 
@@ -71,8 +77,15 @@ function movedWords(diff: number, from: string | number): string {
   return diff === 0 ? `Same as ${dayWords(from)}` : `${signed(diff)} since ${dayWords(from)}`;
 }
 
-function changeWords(row: LiftChange): string {
+function changeWords(row: LiftChange, unit: string): string {
   if (row.diff === null || !row.then) return 'First session';
+  // Help coming off, said as help: "+7" on a minus number is easy to misread.
+  if (row.lift.mode === 'assisted' && row.nowValue <= 0 && row.thenValue! <= 0) {
+    const from = dayWords(row.then.date);
+    const reps = row.now.topLoadReps - row.then.topLoadReps;
+    if (row.diff !== 0) return `${trim(Math.abs(row.diff))} ${unit} ${row.diff > 0 ? 'less' : 'more'} help since ${from}`;
+    return reps > 0 ? `Same help, ${reps} more rep${reps === 1 ? '' : 's'} since ${from}` : `Same help as ${from}`;
+  }
   return movedWords(row.diff, row.then.date);
 }
 
@@ -205,7 +218,7 @@ export function StatsScreen({ navigation }: any) {
                       <View style={styles.flipMid}>
                         <Text style={styles.liftName} numberOfLines={2}>{row.lift.name}</Text>
                         <Text style={styles.liftCount}>
-                          {index + 1} of {rows.length} · {row.lift.mode === 'weight' ? 'estimated 1RM' : 'most reps in a set'}
+                          {index + 1} of {rows.length} · {row.lift.mode === 'weight' ? 'estimated 1RM' : row.lift.mode === 'assisted' ? 'least help in a set' : 'most reps in a set'}
                         </Text>
                       </View>
                       {rows.length > 1 ? (
@@ -216,7 +229,7 @@ export function StatsScreen({ navigation }: any) {
                     </View>
                     <View style={styles.valueRow}>
                       <Text style={styles.value}>{amount(row, row.nowValue, unit)}</Text>
-                      <Text style={styles.change}>{changeWords(row)}</Text>
+                      <Text style={styles.change}>{changeWords(row, unit)}</Text>
                     </View>
                     <TrendChart
                       points={row.points.map(s => ({ time: s.time, value: sessionValue(row.lift, s)! }))}
@@ -236,7 +249,7 @@ export function StatsScreen({ navigation }: any) {
                         <Text style={styles.rowName} numberOfLines={1}>{r.lift.name}</Text>
                         <Text style={styles.rowPair}>
                           {r.thenValue === null ? trim(r.nowValue) : `${trim(r.thenValue)} → ${trim(r.nowValue)}`}
-                          {r.lift.mode === 'reps' ? ' reps' : ''}
+                          {r.lift.mode === 'reps' ? ' reps' : r.lift.mode === 'assisted' ? ' help' : ''}
                         </Text>
                         <Text style={styles.rowDiff}>
                           {r.diff === null ? 'new' : r.diff === 0 ? 'same' : signed(r.diff)}

@@ -22,7 +22,7 @@ const CHART_RANGES: { key: ChartRange; label: string; days: number | null }[] = 
 /** How many sessions the list shows before "Show all". */
 const FIRST_SESSIONS = 15;
 
-const trim = (n: number) => String(Math.round(n * 10) / 10);
+const trim = (n: number) => String(Math.round(n * 10) / 10).replace('-', '−');
 const signed = (n: number) => (n > 0 ? `+${trim(n)}` : trim(n));
 const percent = (n: number) => `${n > 0 ? '+' : ''}${Math.abs(n) < 10 ? trim(n) : Math.round(n)}%`;
 
@@ -69,8 +69,9 @@ export function ExerciseHistoryScreen({ navigation, route }: any) {
 
   const title = exerciseName ?? lift?.name ?? EXERCISE_MAP.get(exerciseId)?.name ?? '';
   const byWeight = lift?.mode === 'weight';
-  /** "82.5 kg" for a lift measured by weight, "12 reps" for one done without. */
-  const amount = (v: number) => (byWeight ? `${trim(v)} ${unit}` : `${trim(v)} ${v === 1 ? 'rep' : 'reps'}`);
+  const byHelp = lift?.mode === 'assisted';
+  /** "82.5 kg" for a lift measured by weight, "−27 kg" for one with help, "12 reps" for one done with neither. */
+  const amount = (v: number) => (byHelp && v === 0 ? 'No help' : byWeight || byHelp ? `${trim(v)} ${unit}` : `${trim(v)} ${v === 1 ? 'rep' : 'reps'}`);
   const value = (s: LiftSession) => sessionValue(lift!, s)!;
 
   const chartPoints = useMemo(() => {
@@ -106,22 +107,29 @@ export function ExerciseHistoryScreen({ navigation, route }: any) {
               <>
                 {/* Where the lift is now */}
                 <View style={styles.hero}>
-                  <Text style={styles.kicker}>{byWeight ? 'Estimated 1RM' : 'Most reps in a set'}</Text>
+                  <Text style={styles.kicker}>{byWeight ? 'Estimated 1RM' : byHelp ? 'Least help in a set' : 'Most reps in a set'}</Text>
                   <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
                     {amount(value(summary.latest))}
                   </Text>
                   <Text style={styles.heroFrom}>
                     {byWeight
                       ? `From ${trim(summary.latest.topWeight)} ${unit} × ${summary.latest.topReps} on ${longDate(summary.latest.date)}`
+                      : byHelp
+                      ? `For ${summary.latest.topLoadReps} rep${summary.latest.topLoadReps === 1 ? '' : 's'} on ${longDate(summary.latest.date)}`
                       : `On ${longDate(summary.latest.date)}`}
                   </Text>
 
                   {summary.previous ? (() => {
                     const diff = Math.round((value(summary.latest) - value(summary.previous)) * 10) / 10;
                     const base = value(summary.previous);
+                    const moreReps = summary.latest.topLoadReps - summary.previous.topLoadReps;
                     return (
                       <Text style={styles.heroChange}>
-                        {diff === 0
+                        {byHelp && base <= 0 && value(summary.latest) <= 0
+                          ? diff !== 0
+                            ? `${trim(Math.abs(diff))} ${unit} ${diff > 0 ? 'less' : 'more'} help than the session before.`
+                            : `Same help as the session before${moreReps > 0 ? `, ${moreReps} more rep${moreReps === 1 ? '' : 's'}` : ''}.`
+                          : diff === 0
                           ? 'Same as the session before.'
                           : `${diff > 0 ? 'Up' : 'Down'} ${amount(Math.abs(diff))}${byWeight && base > 0 ? ` (${percent((diff / base) * 100)})` : ''} on the session before.`}
                       </Text>
@@ -156,7 +164,9 @@ export function ExerciseHistoryScreen({ navigation, route }: any) {
                     <>
                       <TrendChart points={chartPoints} width={width - Spacing.md * 2} />
                       <Text style={styles.caption}>
-                        {byWeight ? `Each point is one session's best estimate, in ${unit}.` : "Each point is one session's best set."}
+                        {byWeight ? `Each point is one session's best estimate, in ${unit}.`
+                          : byHelp ? `Each point is one session's least help, in ${unit}. Up means less help.`
+                          : "Each point is one session's best set."}
                         {chartPoints.length === 1 ? ' One session so far: the line starts with the next.' : ''}
                       </Text>
                     </>
@@ -176,7 +186,7 @@ export function ExerciseHistoryScreen({ navigation, route }: any) {
                           </Text>
                         </View>
                         <View style={styles.sinceRight}>
-                          <Text style={styles.sinceDiff}>{row.diff === 0 ? 'Same' : `${signed(row.diff)}${byWeight ? ` ${unit}` : ''}`}</Text>
+                          <Text style={styles.sinceDiff}>{row.diff === 0 ? 'Same' : `${signed(row.diff)}${byWeight || byHelp ? ` ${unit}` : ''}`}</Text>
                           {byWeight && row.pct !== null && row.diff !== 0 && (
                             <Text style={styles.sincePct}>{percent(row.pct)}</Text>
                           )}

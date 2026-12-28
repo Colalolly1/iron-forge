@@ -71,6 +71,8 @@ interface WorkoutContextType {
   pickForTarget: (targetId: string, exercise: Exercise) => void;
   removeExercise: (exerciseId: string) => void;
   replaceExercise: (workoutExerciseId: string, newExercise: Exercise) => void;
+  /** A note for the next time this exercise is done; empty text removes it. */
+  setNextNote: (workoutExerciseId: string, note: string) => void;
   reorderExercise: (fromIndex: number, toIndex: number) => void;
 
   addSet: (workoutExerciseId: string) => void;
@@ -338,8 +340,21 @@ export function WorkoutProvider({ children }: { children: React.ReactNode }) {
             ...e,
             exerciseId: newExercise.id,
             exercise: newExercise,
+            // It was about the exercise swapped out.
+            nextNote: undefined,
           };
         }),
+      }));
+    },
+    [updateWorkout]
+  );
+
+  const setNextNote = useCallback(
+    (workoutExerciseId: string, note: string) => {
+      updateWorkout(w => ({
+        ...w,
+        exercises: w.exercises.map(e =>
+          e.id === workoutExerciseId ? { ...e, nextNote: note.trim() || undefined } : e),
       }));
     },
     [updateWorkout]
@@ -556,6 +571,7 @@ export function WorkoutProvider({ children }: { children: React.ReactNode }) {
       pickForTarget,
       removeExercise,
       replaceExercise,
+      setNextNote,
       reorderExercise,
       toggleSuperset,
       getExercisesInSuperset,
@@ -579,6 +595,7 @@ export function WorkoutProvider({ children }: { children: React.ReactNode }) {
       pickForTarget,
       removeExercise,
       replaceExercise,
+      setNextNote,
       reorderExercise,
       toggleSuperset,
       getExercisesInSuperset,

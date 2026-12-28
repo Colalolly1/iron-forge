@@ -7,7 +7,7 @@ import {
   UserProfile,
   Exercise,
 } from '../types';
-import { estimate1RM, SAFE_VALUE_BYTES, utf8Length } from './helpers';
+import { countedWeight, estimate1RM, isAssisted, SAFE_VALUE_BYTES, utf8Length } from './helpers';
 
 const KEYS = {
   WORKOUTS: '@ironforge/workouts',
@@ -160,7 +160,7 @@ export async function savePR(pr: PersonalRecord): Promise<void> {
  */
 function recordValue(p: PersonalRecord): number {
   return p.setWeight !== undefined && p.setReps !== undefined && p.setReps > 0
-    ? estimate1RM(p.setWeight, p.setReps)
+    ? estimate1RM(countedWeight(p.setWeight, isAssisted(p.exerciseId, p.exerciseName)), p.setReps)
     : p.value;
 }
 
@@ -175,22 +175,24 @@ export async function checkAndSavePRs(workout: Workout): Promise<PersonalRecord[
     let bestSetReps = 0;
 
     let hasAnyCompletedSet = false;
+    const assisted = isAssisted(we.exerciseId, we.exercise?.name);
     for (const set of we.sets) {
       if (!set.completed || set.isWarmup || set.weight === 0 || set.reps <= 0) continue;
       hasAnyCompletedSet = true;
 
       // Works for negative weights too (assisted exercises):
       // less assistance is a higher (less negative) value = better PR.
-      const e1rm = estimate1RM(set.weight, set.reps);
+      const weight = countedWeight(set.weight, assisted);
+      const e1rm = estimate1RM(weight, set.reps);
 
       // For first set or if this is a new best (more positive / less negative)
       if (!bestSetWeight && bestSetReps === 0) {
         bestE1RMThisWorkout = e1rm;
-        bestSetWeight = set.weight;
+        bestSetWeight = weight;
         bestSetReps = set.reps;
       } else if (e1rm > bestE1RMThisWorkout) {
         bestE1RMThisWorkout = e1rm;
-        bestSetWeight = set.weight;
+        bestSetWeight = weight;
         bestSetReps = set.reps;
       }
     }
@@ -314,6 +316,29 @@ export async function getPreviousExerciseData(exerciseId: string): Promise<Previ
   return [];
 }
 
+export interface LastSessionNote {
+  text: string;
+  /** Start time of the session it was written in. */
+  date: string;
+}
+
+/**
+ * The note left for this session the last time the exercise came up, or null.
+ * It lives in the workout it was written in, so it goes by itself: once the
+ * exercise has been done again, that newer session is the last one. A session
+ * where the exercise was skipped only counts if a note was left on it.
+ */
+export async function getLastSessionNote(exerciseId: string): Promise<LastSessionNote | null> {
+  const workouts = [...(await getWorkouts())].sort(byNewestFirst);
+  for (const w of workouts) {
+    const mine = w.exercises.filter(e => e.exerciseId === exerciseId);
+    const text = mine.map(e => e.nextNote?.trim()).filter(Boolean).join('\n');
+    if (text) return { text, date: w.startTime };
+    if (mine.some(e => e.sets.some(s => s.completed && !s.isWarmup))) return null;
+  }
+  return null;
+}
+
 /** When each exercise was last done (start time of the latest workout with a ticked working set). */
 export async function getLastUsed(): Promise<Record<string, string>> {
   const last: Record<string, string> = {};
@@ -410,11 +435,13 @@ export async function rebuildAllPRs(): Promise<number> {
   for (const w of workouts) {
     for (const we of w.exercises) {
       const eid = we.exerciseId;
+      const assisted = isAssisted(eid, we.exercise?.name);
 
       for (const set of we.sets) {
         if (!set.completed || set.isWarmup || set.weight === 0 || set.reps <= 0) continue;
 
-        const e1rm = estimate1RM(set.weight, set.reps);
+        const weight = countedWeight(set.weight, assisted);
+        const e1rm = estimate1RM(weight, set.reps);
 
         const existing = bestPRs[eid];
         if (!existing || e1rm > existing.value) {
@@ -427,7 +454,7 @@ export async function rebuildAllPRs(): Promise<number> {
             date: w.startTime,
             workoutId: w.id,
             previousValue: existing?.value,
-            setWeight: set.weight,
+            setWeight: weight,
             setReps: set.reps,
           };
         }

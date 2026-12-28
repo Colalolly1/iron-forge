@@ -192,7 +192,8 @@ export function ActiveWorkoutScreen({ navigation }: any) {
       const prLines = prs.map(pr => {
         const name = pr.exerciseName || 'Exercise';
         const detail = pr.setWeight && pr.setReps
-          ? `${pr.setWeight}${unit} × ${pr.setReps} (Est. 1RM: ${pr.value}${unit})`
+          // With help there is no one-rep max to speak of: the record is the least help used.
+          ? `${pr.setWeight}${unit} × ${pr.setReps} (${pr.setWeight < 0 ? 'least help so far' : `Est. 1RM: ${pr.value}${unit}`})`
           : `Est. 1RM: ${pr.value}${unit}`;
         return `${name}\n${detail}`;
       }).join('\n\n');

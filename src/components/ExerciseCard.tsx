@@ -7,7 +7,8 @@ import { SetRow, SetRowRef } from './SetRow';
 import { usePad } from './NumPad';
 import { ExercisePickerModal } from './ExercisePickerModal';
 import { useWorkout } from '../context/WorkoutContext';
-import { getExerciseNote, saveExerciseNote, getPreviousExerciseData, PreviousSetData, getExerciseRestTimer, saveExerciseRestTimer } from '../utils/storage';
+import { getExerciseNote, saveExerciseNote, getPreviousExerciseData, PreviousSetData, getExerciseRestTimer, saveExerciseRestTimer, getLastSessionNote, LastSessionNote } from '../utils/storage';
+import { shortDate } from '../utils/stats';
 import { Colors, BorderRadius, Spacing, FontSize } from '../theme/colors';
 
 interface ExerciseCardProps {
@@ -36,12 +37,14 @@ export const ExerciseCard = React.forwardRef<ExerciseCardRef, ExerciseCardProps>
   ref
 ) {
   const navigation = useNavigation<any>();
-  const { activeWorkout, addSet, updateSet, removeSet, completeSet, removeExercise, replaceExercise, startRestTimer, getExercisesInSuperset } = useWorkout();
+  const { activeWorkout, addSet, updateSet, removeSet, completeSet, removeExercise, replaceExercise, setNextNote, startRestTimer, getExercisesInSuperset } = useWorkout();
   const [showSwapPicker, setShowSwapPicker] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [editing, setEditing] = useState(false);
   const [stickyNote, setStickyNote] = useState('');
-  const [editingNote, setEditingNote] = useState(false);
+  /** Which note is being written: the one shown every session, or the one for the next session only. */
+  const [editingNote, setEditingNote] = useState<'always' | 'next' | null>(null);
+  const [lastNote, setLastNote] = useState<LastSessionNote | null>(null);
   const [noteInput, setNoteInput] = useState('');
   const [previousData, setPreviousData] = useState<PreviousSetData[]>([]);
   // This exercise's own rest time, if one was saved; otherwise the profile's default.
@@ -69,17 +72,28 @@ export const ExerciseCard = React.forwardRef<ExerciseCardRef, ExerciseCardProps>
   }));
 
   useEffect(() => {
-    getExerciseNote(exercise.id).then(note => {
-      if (note) setStickyNote(note);
-    });
+    // Cleared when there is none: after a swap the old exercise's note must not stay.
+    getExerciseNote(exercise.id).then(note => setStickyNote(note ?? ''));
+    getLastSessionNote(exercise.id).then(setLastNote).catch(() => setLastNote(null));
     getPreviousExerciseData(exercise.id).then(setPreviousData);
     getExerciseRestTimer(exercise.id).then(setSavedRest);
   }, [exercise.id]);
 
+  const nextNote = workoutExercise.nextNote ?? '';
+
+  const writeNote = (kind: 'always' | 'next') => {
+    setNoteInput(kind === 'always' ? stickyNote : nextNote);
+    setEditingNote(kind);
+  };
+
   const handleSaveNote = async () => {
-    await saveExerciseNote(exercise.id, noteInput);
-    setStickyNote(noteInput.trim());
-    setEditingNote(false);
+    if (editingNote === 'next') {
+      setNextNote(workoutExercise.id, noteInput);
+    } else {
+      await saveExerciseNote(exercise.id, noteInput);
+      setStickyNote(noteInput.trim());
+    }
+    setEditingNote(null);
   };
   const completedSets = workoutExercise.sets.filter(s => s.completed && !s.isWarmup);
 
@@ -124,7 +138,10 @@ export const ExerciseCard = React.forwardRef<ExerciseCardRef, ExerciseCardProps>
             onPress={() => { setRestInput(String(restSeconds)); setEditingRest(!editingRest); }}
           />
           {!stickyNote && !editingNote && (
-            <EditAction label="Add note" onPress={() => { setNoteInput(''); setEditingNote(true); }} />
+            <EditAction label="Add note" onPress={() => writeNote('always')} />
+          )}
+          {!nextNote && !editingNote && (
+            <EditAction label="Note for next session" onPress={() => writeNote('next')} />
           )}
           <EditAction
             label="Remove"
@@ -177,9 +194,9 @@ export const ExerciseCard = React.forwardRef<ExerciseCardRef, ExerciseCardProps>
       )}
 
       {/* Sticky Note */}
-      {!collapsed && !!stickyNote && !editingNote && (
+      {!collapsed && !!stickyNote && editingNote !== 'always' && (
         <Pressable
-          onPress={() => { setNoteInput(stickyNote); setEditingNote(true); }}
+          onPress={() => writeNote('always')}
           style={styles.stickyNote}
         >
           <Ionicons name="document-text" size={14} color={Colors.warning} />
@@ -187,19 +204,42 @@ export const ExerciseCard = React.forwardRef<ExerciseCardRef, ExerciseCardProps>
         </Pressable>
       )}
 
+      {/* Left last session for this one. Gone by the session after. */}
+      {!collapsed && lastNote && (
+        <View style={styles.sessionNote}>
+          <Text style={styles.sessionNoteText}>
+            <Text style={styles.sessionNoteLabel}>From last session, {shortDate(lastNote.date)}: </Text>
+            {lastNote.text}
+          </Text>
+        </View>
+      )}
+
+      {/* Written now for next time; tap to change it. */}
+      {!collapsed && !!nextNote && editingNote !== 'next' && (
+        <Pressable onPress={() => writeNote('next')} style={styles.sessionNote}>
+          <Text style={styles.sessionNoteText}>
+            <Text style={styles.sessionNoteLabel}>For next session: </Text>
+            {nextNote}
+          </Text>
+        </Pressable>
+      )}
+
       {editingNote && (
         <View style={styles.stickyNoteEdit}>
+          <Text style={styles.noteKind}>
+            {editingNote === 'next' ? 'Shows next session only' : 'Shows every session'}
+          </Text>
           <TextInput
             style={styles.stickyNoteInput}
             value={noteInput}
             onChangeText={setNoteInput}
-            placeholder="e.g. Squeeze at the top, slow eccentric..."
+            placeholder={editingNote === 'next' ? "e.g. Hadn't eaten, left shoulder sore..." : 'e.g. Squeeze at the top, slow eccentric...'}
             placeholderTextColor={Colors.textTertiary}
             multiline
             autoFocus
           />
           <View style={styles.stickyNoteButtons}>
-            <Pressable onPress={() => setEditingNote(false)} style={styles.noteBtn}>
+            <Pressable onPress={() => setEditingNote(null)} style={styles.noteBtn}>
               <Text style={styles.noteBtnCancel}>Cancel</Text>
             </Pressable>
             <Pressable onPress={handleSaveNote} style={styles.noteBtn}>
@@ -407,6 +447,18 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     fontStyle: 'italic',
   },
+  // A full outline, so it is told from the every-session note by shape.
+  sessionNote: {
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.sm,
+    padding: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: Colors.text,
+  },
+  sessionNoteText: { color: Colors.text, fontSize: FontSize.sm, fontWeight: '500', lineHeight: 20 },
+  sessionNoteLabel: { fontWeight: '800' },
+  noteKind: { color: Colors.text, fontSize: FontSize.sm, fontWeight: '700' },
   stickyNoteEdit: {
     marginHorizontal: Spacing.md,
     marginBottom: Spacing.sm,
