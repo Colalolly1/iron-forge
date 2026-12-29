@@ -4,26 +4,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Ink, Segmented, TrendChart } from '../components/Charts';
 import { EXERCISE_MAP } from '../data/exercises';
-import { getProfile, getWorkouts } from '../utils/storage';
+import { getMeasurements, getProfile, getWorkouts } from '../utils/storage';
 import {
-  addDays, buildLifts, Lift, LiftSession, LiftSet, liftSummary, longDate, measured, sessionValue, shortDate, startOfDay,
+  buildLifts, Lift, LiftSession, LiftSet, liftSummary, longDate, periodFor, sessionValue, shortDate, weightSeries,
 } from '../utils/stats';
+import { gainText, liftGain, nextTarget, spanText, StatsRange, STATS_RANGES, targetGap, targetText } from '../utils/strength';
 import { E1RM_REP_CAP } from '../utils/helpers';
 import { Workout } from '../types';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
-
-type ChartRange = 'quarter' | 'year' | 'all';
-const CHART_RANGES: { key: ChartRange; label: string; days: number | null }[] = [
-  { key: 'quarter', label: '3 mo', days: 91 },
-  { key: 'year', label: 'Year', days: 365 },
-  { key: 'all', label: 'All', days: null },
-];
 
 /** How many sessions the list shows before "Show all". */
 const FIRST_SESSIONS = 15;
 
 const trim = (n: number) => String(Math.round(n * 10) / 10).replace('-', '−');
-const signed = (n: number) => (n > 0 ? `+${trim(n)}` : trim(n));
 const percent = (n: number) => `${n > 0 ? '+' : ''}${Math.abs(n) < 10 ? trim(n) : Math.round(n)}%`;
 
 function setText(s: LiftSet): string {
@@ -35,19 +28,22 @@ function setText(s: LiftSet): string {
 }
 
 export function ExerciseHistoryScreen({ navigation, route }: any) {
-  const { exerciseId, exerciseName } = route.params;
+  // Opened from Stats it starts on the stretch chosen there, so the numbers carry over.
+  const { exerciseId, exerciseName, range: asked } = route.params;
   const { width } = useWindowDimensions();
   const [workouts, setWorkouts] = useState<Workout[] | null>(null);
   const [unit, setUnit] = useState<'kg' | 'lbs'>('lbs');
+  const [bodyWeight, setBodyWeight] = useState<number | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [range, setRange] = useState<ChartRange>('all');
+  const [range, setRange] = useState<StatsRange>(asked ?? 'all');
   const [showAll, setShowAll] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [ws, profile] = await Promise.all([getWorkouts(), getProfile()]);
+      const [ws, profile, ms] = await Promise.all([getWorkouts(), getProfile(), getMeasurements()]);
       setWorkouts(ws);
       setUnit(profile.weightUnit);
+      setBodyWeight(weightSeries(ms).pop()?.weight ?? null);
       setFailed(null);
     } catch (e: any) {
       setFailed(e?.message ?? "Couldn't read your saved workouts.");
@@ -74,12 +70,13 @@ export function ExerciseHistoryScreen({ navigation, route }: any) {
   const amount = (v: number) => (byHelp && v === 0 ? 'No help' : byWeight || byHelp ? `${trim(v)} ${unit}` : `${trim(v)} ${v === 1 ? 'rep' : 'reps'}`);
   const value = (s: LiftSession) => sessionValue(lift!, s)!;
 
-  const chartPoints = useMemo(() => {
-    if (!lift) return [];
-    const days = CHART_RANGES.find(r => r.key === range)?.days;
-    const from = days ? addDays(startOfDay(new Date()), -days).getTime() : -Infinity;
-    return measured(lift).filter(s => s.time >= from).map(s => ({ time: s.time, value: sessionValue(lift, s)! }));
-  }, [lift, range]);
+  const target = useMemo(() => (lift ? nextTarget(lift, unit) : null), [lift, unit]);
+  // The same sum the Stats page shows for this lift.
+  const gain = useMemo(
+    () => (lift ? liftGain(lift, periodFor(range, workouts ?? []), bodyWeight) : null),
+    [lift, workouts, range, bodyWeight]);
+  const chartPoints = lift && gain ? gain.sessions.map(s => ({ time: s.time, value: sessionValue(lift, s)! })) : [];
+  const ends = gain ? Math.min(3, Math.floor(gain.sessions.length / 2)) : 0;
 
   const sessions = lift ? [...lift.sessions].reverse() : [];
   const shown = showAll ? sessions : sessions.slice(0, FIRST_SESSIONS);
@@ -148,20 +145,30 @@ export function ExerciseHistoryScreen({ navigation, route }: any) {
                   )}
                 </View>
 
-                {/* The line */}
-                <View style={styles.section}>
-                  <View style={styles.sectionHead}>
-                    <Text style={styles.sectionTitle}>Over time</Text>
-                    <View style={styles.rangePick}>
-                      <Segmented options={CHART_RANGES} value={range} onChange={setRange} small />
-                    </View>
+                {target && (
+                  <View style={styles.target}>
+                    <Text style={styles.targetKicker}>Next to beat</Text>
+                    <Text style={styles.targetValue}>{targetText(target, unit)}</Text>
+                    <Text style={styles.targetGap}>{targetGap(target, unit)}</Text>
                   </View>
+                )}
+
+                {/* The line, and how far it has come */}
+                <View style={styles.section}>
+                  <Segmented options={STATS_RANGES} value={range} onChange={setRange} small />
                   {chartPoints.length === 0 ? (
                     <Text style={styles.note}>
-                      No sessions in the last {range === 'quarter' ? '3 months' : 'year'}. Choose All to see the rest.
+                      No sessions in the last {range === 'quarter' ? '3 months' : '30 days'}. Choose All to see the rest.
                     </Text>
                   ) : (
                     <>
+                      <View style={styles.gainRow}>
+                        <Text style={styles.gainSpan}>{spanText(gain!, unit)}</Text>
+                        <Text style={styles.gainPct}>{gainText(gain!, unit)}</Text>
+                      </View>
+                      {ends > 1 && (
+                        <Text style={styles.caption}>The middle one of the first {ends} sessions against the last {ends}, so one good or bad day doesn't decide it.</Text>
+                      )}
                       <TrendChart points={chartPoints} width={width - Spacing.md * 2} />
                       <Text style={styles.caption}>
                         {byWeight ? `Each point is one session's best estimate, in ${unit}.`
@@ -173,28 +180,6 @@ export function ExerciseHistoryScreen({ navigation, route }: any) {
                   )}
                 </View>
 
-                {/* How far it has come */}
-                {summary.since.length > 0 && (
-                  <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Change</Text>
-                    {summary.since.map(row => (
-                      <View key={row.label} style={styles.sinceRow}>
-                        <View style={styles.sinceLeft}>
-                          <Text style={styles.sinceLabel}>Since {row.label.toLowerCase()}</Text>
-                          <Text style={styles.sinceFrom}>
-                            {amount(value(row.from))} on {shortDate(row.from.date, true)}
-                          </Text>
-                        </View>
-                        <View style={styles.sinceRight}>
-                          <Text style={styles.sinceDiff}>{row.diff === 0 ? 'Same' : `${signed(row.diff)}${byWeight || byHelp ? ` ${unit}` : ''}`}</Text>
-                          {byWeight && row.pct !== null && row.diff !== 0 && (
-                            <Text style={styles.sincePct}>{percent(row.pct)}</Text>
-                          )}
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-                )}
               </>
             ) : (
               <Text style={styles.note}>
@@ -271,18 +256,17 @@ const styles = StyleSheet.create({
   heroBest: { color: Ink.fg, fontSize: FontSize.sm, fontWeight: '600', marginTop: 2 },
 
   section: { borderTopWidth: 1, borderTopColor: Ink.rule, paddingTop: Spacing.md, paddingBottom: Spacing.md },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.sm },
   sectionTitle: { color: Ink.fg, fontSize: 13, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
-  rangePick: { width: 190 },
   caption: { color: Ink.soft, fontSize: 12, fontWeight: '600', marginTop: Spacing.xs },
 
-  sinceRow: { flexDirection: 'row', alignItems: 'center', paddingTop: Spacing.sm + 2 },
-  sinceLeft: { flex: 1 },
-  sinceLabel: { color: Ink.fg, fontSize: FontSize.md, fontWeight: '700' },
-  sinceFrom: { color: Ink.soft, fontSize: 13, fontWeight: '600' },
-  sinceRight: { alignItems: 'flex-end' },
-  sinceDiff: { color: Ink.fg, fontSize: FontSize.lg, fontWeight: '900' },
-  sincePct: { color: Ink.fg, fontSize: 13, fontWeight: '700' },
+  target: { borderWidth: 1.5, borderColor: Ink.fg, borderRadius: BorderRadius.sm, padding: Spacing.sm + 4, marginBottom: Spacing.md },
+  targetKicker: { color: Ink.soft, fontSize: 13, fontWeight: '800' },
+  targetValue: { color: Ink.fg, fontSize: FontSize.xl, fontWeight: '900' },
+  targetGap: { color: Ink.fg, fontSize: FontSize.sm, fontWeight: '600' },
+
+  gainRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: Spacing.sm + 4 },
+  gainSpan: { color: Ink.fg, fontSize: FontSize.lg, fontWeight: '800' },
+  gainPct: { color: Ink.fg, fontSize: FontSize.lg, fontWeight: '900' },
 
   sessionRow: { paddingVertical: Spacing.sm + 2, borderBottomWidth: 1, borderBottomColor: Ink.rule },
   sessionHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },

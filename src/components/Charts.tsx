@@ -7,7 +7,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { shortDate } from '../utils/stats';
 import { BorderRadius, FontSize } from '../theme/colors';
 
@@ -182,7 +182,8 @@ export function TrendChart({ points, width, height = 210, format = trim }: {
       {/* The latest point: a ring, so it reads as "now". */}
       <Circle cx={x(last)} cy={y(values[last])} r={6} fill={Ink.bg} stroke={Ink.fg} strokeWidth={3} />
 
-      {values[best] > values[last] && x(last) - x(best) > 28 && bestLabel()}
+      {/* A best of 0 is already on the axis. */}
+      {values[best] !== 0 && values[best] > values[last] && x(last) - x(best) > 28 && bestLabel()}
       <SvgText x={x(last) + 11} y={y(values[last]) + 5} fill={Ink.fg} fontSize={13} fontWeight="bold" textAnchor="start">
         {lastText}
       </SvgText>
@@ -195,96 +196,6 @@ export function TrendChart({ points, width, height = 210, format = trim }: {
           {shortDate(t1, true)}
         </SvgText>
       )}
-    </Svg>
-  );
-}
-
-// ─── Upright bars ───────────────────────────────────────────────────────────
-
-export interface Column {
-  key: string;
-  label: string;
-  value: number;
-  /** Written over the bar. */
-  text: string;
-  /** Drawn as an outline: the week still running. */
-  hollow?: boolean;
-}
-
-/**
- * A row of upright bars read against one level: a weekly goal, drawn as a
- * dashed line. Each bar carries its number while there is room for it; when
- * the bars are too close to name them all, only the first and last are named.
- */
-export function Columns({ columns, width, height = 128, goal }: {
-  columns: Column[];
-  width: number;
-  height?: number;
-  goal?: number;
-}) {
-  if (columns.length === 0 || width <= 0) return null;
-  const padTop = 20;
-  const padBottom = 22;
-  const plotH = height - padTop - padBottom;
-  const base = padTop + plotH;
-  const max = Math.max(1, goal ?? 0, ...columns.map(c => c.value));
-  const slot = width / columns.length;
-  const barW = Math.max(6, Math.min(46, slot * 0.58));
-  const top = (v: number) => base - (v / max) * plotH;
-  const everyLabel = slot >= 62;
-  const everyNumber = slot >= 20;
-  const lastIndex = columns.length - 1;
-
-  return (
-    <Svg width={width} height={height}>
-      {goal !== undefined && goal > 0 && (
-        <Line x1={0} y1={top(goal)} x2={width} y2={top(goal)} stroke={Ink.fg} strokeWidth={1.5} strokeDasharray="3,5" />
-      )}
-      {columns.map((c, i) => {
-        const cx = slot * i + slot / 2;
-        // An empty week still gets a mark on the floor: it reads as none, not as missing.
-        const h = Math.max(3, base - top(c.value));
-        return (
-          <React.Fragment key={c.key}>
-            {c.hollow ? (
-              <Rect
-                x={cx - barW / 2 + 1.25}
-                y={base - h + 1.25}
-                width={barW - 2.5}
-                height={Math.max(0.5, h - 2.5)}
-                fill={Ink.bg}
-                stroke={Ink.fg}
-                strokeWidth={2.5}
-              />
-            ) : (
-              <Rect x={cx - barW / 2} y={base - h} width={barW} height={h} fill={Ink.fg} />
-            )}
-            {everyNumber && (
-              // Black behind the number, so the goal line never runs through it.
-              <>
-                <SvgText x={cx} y={base - h - 6} fill={Ink.bg} stroke={Ink.bg} strokeWidth={5} fontSize={13} fontWeight="bold" textAnchor="middle">
-                  {c.text}
-                </SvgText>
-                <SvgText x={cx} y={base - h - 6} fill={Ink.fg} fontSize={13} fontWeight="bold" textAnchor="middle">
-                  {c.text}
-                </SvgText>
-              </>
-            )}
-            {(everyLabel || i === 0 || i === lastIndex) && (
-              <SvgText
-                x={everyLabel ? cx : i === 0 ? 0 : width}
-                y={height - 5}
-                fill={Ink.soft}
-                fontSize={12}
-                fontWeight="bold"
-                textAnchor={everyLabel ? 'middle' : i === 0 ? 'start' : 'end'}
-              >
-                {c.label}
-              </SvgText>
-            )}
-          </React.Fragment>
-        );
-      })}
     </Svg>
   );
 }
