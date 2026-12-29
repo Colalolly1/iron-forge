@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, Pressable, TextInput, Alert, useWindowDimensions,
 } from 'react-native';
@@ -50,10 +50,14 @@ function periodWords(key: RangeKey, start: Date): string {
 }
 
 function answerWords(a: StrengthAnswer): string {
-  if (a.compared === 0) return 'Nothing earlier to compare yet';
-  // Out of every lift in the stretch: the same count the list and the arrows go through.
-  const total = a.compared + a.fresh;
-  return `Up on ${a.up} of ${total} lift${total === 1 ? '' : 's'}`;
+  if (a.compared === 0) return 'Nothing to compare yet';
+  return `Up on ${a.up} of ${a.compared} lift${a.compared === 1 ? '' : 's'}`;
+}
+
+/** The lifts the answer leaves out, so that it and the list add up. */
+function onceWords(a: StrengthAnswer): string {
+  if (a.once === 0) return '';
+  return a.compared === 0 ? ' · each lift done once' : ` · ${a.once} more done once`;
 }
 
 /**
@@ -78,7 +82,7 @@ function movedWords(diff: number, from: string | number): string {
 }
 
 function changeWords(row: LiftChange, unit: string): string {
-  if (row.diff === null || !row.then) return 'First session';
+  if (row.diff === null || !row.then) return row.isNew ? 'First session' : 'Done once in this time';
   // Help coming off, said as help: "+7" on a minus number is easy to misread.
   if (row.lift.mode === 'assisted' && row.nowValue <= 0 && row.thenValue! <= 0) {
     const from = dayWords(row.then.date);
@@ -99,6 +103,7 @@ export function StatsScreen({ navigation }: any) {
   const [view, setViewState] = useState<ViewKind>(remembered.view);
   const [liftId, setLiftIdState] = useState<string | null>(remembered.liftId);
   const [weightInput, setWeightInput] = useState('');
+  const scroll = useRef<ScrollView>(null);
 
   const setRange = (r: RangeKey) => { remembered.range = r; setRangeState(r); };
   const setView = (v: ViewKind) => { remembered.view = v; setViewState(v); };
@@ -179,7 +184,7 @@ export function StatsScreen({ navigation }: any) {
         <Segmented options={rangeChoices} value={range} onChange={setRange} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {failed ? (
           <Text style={styles.note}>{failed}</Text>
         ) : workouts === null ? null : all.length === 0 ? (
@@ -203,7 +208,7 @@ export function StatsScreen({ navigation }: any) {
               <>
                 <Text style={styles.answer}>{answerWords(answer)}</Text>
                 <Text style={styles.sub}>
-                  {periodWords(range, period.start)}
+                  {periodWords(range, period.start)}{onceWords(answer)}
                   {view === 'numbers' ? ` · estimated 1RM in ${unit}` : ''}
                 </Text>
 
@@ -243,7 +248,7 @@ export function StatsScreen({ navigation }: any) {
                       <Pressable
                         key={r.lift.exerciseId}
                         // A row opens that lift's graph.
-                        onPress={() => { setLiftId(r.lift.exerciseId); setView('graph'); }}
+                        onPress={() => { setLiftId(r.lift.exerciseId); setView('graph'); scroll.current?.scrollTo({ y: 0, animated: false }); }}
                         style={styles.row}
                       >
                         <Text style={styles.rowName} numberOfLines={1}>{r.lift.name}</Text>
@@ -252,7 +257,7 @@ export function StatsScreen({ navigation }: any) {
                           {r.lift.mode === 'reps' ? ' reps' : r.lift.mode === 'assisted' ? ' help' : ''}
                         </Text>
                         <Text style={styles.rowDiff}>
-                          {r.diff === null ? 'new' : r.diff === 0 ? 'same' : signed(r.diff)}
+                          {r.diff === null ? (r.isNew ? 'new' : 'once') : r.diff === 0 ? 'same' : signed(r.diff)}
                         </Text>
                       </Pressable>
                     ))}

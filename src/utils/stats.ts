@@ -245,13 +245,16 @@ function bestOf(lift: Lift, sessions: LiftSession[]): LiftSession | null {
   return best;
 }
 
-/** The latest judged session at or before a moment: what the lift "was" then. */
-export function sessionAsOf(lift: Lift, time: number): LiftSession | null {
-  let found: LiftSession | null = null;
-  for (const s of measured(lift)) {
-    if (s.time <= time) found = s; else break;
-  }
-  return found;
+/**
+ * The first judged session on or after a day: where a stretch starting then
+ * begins. Never one from before it, so "3 months" is never more than that.
+ * Null when the lift was first done inside the stretch: then the first session
+ * is the start, and is listed as such.
+ */
+function startOfStretch(lift: Lift, day: Date): LiftSession | null {
+  const all = measured(lift);
+  const i = all.findIndex(s => s.time >= day.getTime());
+  return i > 0 ? all[i] : null;
 }
 
 export interface LiftSummary {
@@ -278,9 +281,9 @@ export function liftSummary(lift: Lift, now = new Date()): LiftSummary | null {
     since.push({ label, from, diff: round1(c.diff!), pct: c.pct });
   };
   const today = startOfDay(now);
-  add('4 weeks ago', sessionAsOf(lift, addDays(today, -28).getTime()));
-  add('3 months ago', sessionAsOf(lift, addDays(today, -91).getTime()));
-  add('1 year ago', sessionAsOf(lift, addDays(today, -365).getTime()));
+  add('4 weeks ago', startOfStretch(lift, addDays(today, -28)));
+  add('3 months ago', startOfStretch(lift, addDays(today, -91)));
+  add('1 year ago', startOfStretch(lift, addDays(today, -365)));
   add('First session', all[0]);
   return { latest, previous: all.length > 1 ? all[all.length - 2] : null, best: bestOf(lift, all)!, first: all[0], since };
 }
@@ -293,15 +296,17 @@ export interface LiftChange {
   now: LiftSession;
   nowValue: number;
   /**
-   * Where it was: its last session before the period; when it has none, its
-   * first session inside the period. Null when it has had one session only.
+   * Where it was: its first session inside the period, never one from before
+   * it. Null when the period holds one session only.
    */
   then: LiftSession | null;
   thenValue: number | null;
   /** Now less then, to one decimal: the number the page shows. */
   diff: number | null;
-  /** The line to draw: `then`, and every session of the period after it. */
+  /** The line to draw: every session of the period, from `then` to `now`. */
   points: LiftSession[];
+  /** Never done before `now`. */
+  isNew: boolean;
 }
 
 /**
@@ -318,10 +323,8 @@ export function liftChanges(lifts: Lift[], p: Period): LiftChange[] {
     const all = measured(lift).filter(s => s.time < end);
     const inside = all.filter(s => s.time >= start);
     if (inside.length === 0) continue;
-    const earlier = all.filter(s => s.time < start);
-    const before = earlier[earlier.length - 1] ?? null;
     const now = inside[inside.length - 1];
-    const then = before ?? (inside.length > 1 ? inside[0] : null);
+    const then = inside.length > 1 ? inside[0] : null;
     const nowValue = sessionValue(lift, now)!;
     const thenValue = then ? sessionValue(lift, then)! : null;
     out.push({
@@ -331,7 +334,8 @@ export function liftChanges(lifts: Lift[], p: Period): LiftChange[] {
       then,
       thenValue,
       diff: thenValue === null ? null : round1(nowValue - thenValue),
-      points: before ? [before, ...inside] : inside,
+      points: inside,
+      isNew: all.length === 1,
     });
   }
   return out.sort((a, b) =>
@@ -341,19 +345,19 @@ export function liftChanges(lifts: Lift[], p: Period): LiftChange[] {
 }
 
 export interface StrengthAnswer {
-  /** Lifts with something earlier to measure against. */
+  /** Lifts done at least twice in the period. */
   compared: number;
   up: number;
   same: number;
   down: number;
-  /** Lifts on their first session. */
-  fresh: number;
+  /** Lifts done once in the period: nothing in it to measure against. */
+  once: number;
 }
 
 export function strengthAnswer(rows: LiftChange[]): StrengthAnswer {
-  const a: StrengthAnswer = { compared: 0, up: 0, same: 0, down: 0, fresh: 0 };
+  const a: StrengthAnswer = { compared: 0, up: 0, same: 0, down: 0, once: 0 };
   for (const r of rows) {
-    if (r.diff === null) { a.fresh += 1; continue; }
+    if (r.diff === null) { a.once += 1; continue; }
     a.compared += 1;
     if (r.diff > 0) a.up += 1; else if (r.diff < 0) a.down += 1; else a.same += 1;
   }
@@ -512,29 +516,19 @@ export function weightSeries(measurements: BodyMeasurement[]): WeightPoint[] {
 
 export interface WeightChange {
   latest: WeightPoint | null;
-  /** The weigh-in it is measured against: the last one before the period, else the first one in it. */
+  /** The weigh-in it is measured against: the first one in the period. */
   from: WeightPoint | null;
   diff: number | null;
-  /** The weigh-ins inside the period, with the one it is measured against in front. */
+  /** The weigh-ins inside the period. */
   points: WeightPoint[];
 }
 
 export function weightChange(series: WeightPoint[], p: Period): WeightChange {
   const latest = series[series.length - 1] ?? null;
   if (!latest) return { latest: null, from: null, diff: null, points: [] };
-  // All time: every weigh-in, the first against the latest.
-  if (p.key === 'all') {
-    const first = series.length > 1 ? series[0] : null;
-    return { latest, from: first, diff: first ? round1(latest.weight - first.weight) : null, points: series };
-  }
-  const inside = series.filter(x => x.time >= p.start.getTime() && x.time < p.end.getTime());
-  const earlier = series.filter(x => x.time < p.start.getTime());
-  const from = earlier[earlier.length - 1] ?? (inside.length > 1 ? inside[0] : null);
-  const useful = from && from !== latest && inside.length > 0;
-  return {
-    latest,
-    from: useful ? from : null,
-    diff: useful ? round1(latest.weight - from!.weight) : null,
-    points: earlier.length > 0 && inside.length > 0 ? [earlier[earlier.length - 1], ...inside] : inside,
-  };
+  // All time: every weigh-in, also those from before the first workout.
+  const points = p.key === 'all' ? series
+    : series.filter(x => x.time >= p.start.getTime() && x.time < p.end.getTime());
+  const from = points.length > 1 ? points[0] : null;
+  return { latest, from, diff: from ? round1(latest.weight - from.weight) : null, points };
 }
