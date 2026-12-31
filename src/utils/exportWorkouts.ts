@@ -99,7 +99,7 @@ export function exportChoices(all: Workout[], kind: ExportKind, startOfWeek: 0 |
     const used = new Map<string, number>();
     return workouts.map(w => {
       const d = new Date(w.startTime);
-      const name = ['gymapp', dayTag(d), slug(w.name)].filter(Boolean).join('-');
+      const name = ['smick', dayTag(d), slug(w.name)].filter(Boolean).join('-');
       const n = (used.get(name) ?? 0) + 1;
       used.set(name, n);
       return {
@@ -119,7 +119,7 @@ export function exportChoices(all: Workout[], kind: ExportKind, startOfWeek: 0 |
       key: 'all',
       title: `Everything since ${shortDate(first, true)}`,
       detail: count(workouts),
-      filename: `gymapp-all-to-${dayTag(new Date(workouts[0].startTime))}.csv`,
+      filename: `smick-all-to-${dayTag(new Date(workouts[0].startTime))}.csv`,
       workouts,
     }];
   }
@@ -138,9 +138,9 @@ export function exportChoices(all: Workout[], kind: ExportKind, startOfWeek: 0 |
       key: `${kind}-${time}`,
       title: kind === 'week' ? weekTitle(start) : kind === 'month' ? `${FULL_MONTHS[start.getMonth()]} ${year}` : String(year),
       detail: count(ws),
-      filename: kind === 'week' ? `gymapp-week-${dayTag(start)}.csv`
-        : kind === 'month' ? `gymapp-${year}-${two(start.getMonth() + 1)}-${MONTHS[start.getMonth()].toLowerCase()}.csv`
-        : `gymapp-${year}.csv`,
+      filename: kind === 'week' ? `smick-week-${dayTag(start)}.csv`
+        : kind === 'month' ? `smick-${year}-${two(start.getMonth() + 1)}-${MONTHS[start.getMonth()].toLowerCase()}.csv`
+        : `smick-${year}.csv`,
       workouts: ws,
     };
   });

@@ -9,7 +9,7 @@ import { hostname } from 'node:os';
 import { fingerprint, kindOf, Part, partOf, PARTS, Prints, RecordKey, recordsIn, Saved, withRecords } from '../../../src/sync/records';
 import type { HostStore, LinkedPhone } from '../../../src/sync/host';
 
-export const DATA_FILE = 'iron-forge.json';
+export const DATA_FILE = 'smick.json';
 const DEVICE_FILE = 'device.json';
 const REPLACED_FILE = 'replaced.jsonl';
 const DAYS_KEPT = 30;
@@ -24,14 +24,15 @@ export interface Settings {
   background: boolean;
 }
 
+/**
+ * Who is linked. The keys are kept as they are, beside the workouts they guard: locking them with
+ * Windows left the key to that lock unsaved for some seconds, and a power cut then broke the link.
+ */
 interface DeviceFile {
   pcId: string;
   phones: LinkedPhone[];
   settings: Settings;
 }
-
-/** Hides the phones' keys in the file; Windows ties them to the person signed in. */
-export interface Vault { lock(plain: string): string; unlock(locked: string): string }
 
 /** Written beside, flushed to the disk, then swapped in: a power cut leaves the old file or the new one, never half. */
 async function writeSafely(file: string, text: string): Promise<void> {
@@ -79,10 +80,10 @@ export class Store implements HostStore {
   /** Said once, when the data had to be put back from a daily copy. */
   notice: string | null = null;
 
-  private constructor(readonly dir: string, private vault: Vault) {}
+  private constructor(readonly dir: string) {}
 
-  static async open(dir: string, vault: Vault): Promise<Store> {
-    const s = new Store(dir, vault);
+  static async open(dir: string): Promise<Store> {
+    const s = new Store(dir);
     await fs.mkdir(path.join(dir, 'backups'), { recursive: true });
     await s.load();
     return s;
@@ -119,9 +120,6 @@ export class Store implements HostStore {
       const d = dev && (JSON.parse(dev) as DeviceFile);
       if (d) {
         this.device = { ...this.device, ...d, settings: { ...this.device.settings, ...d.settings } };
-        this.device.phones = d.phones.flatMap(p => {
-          try { return [{ ...p, key: this.vault.unlock(p.key) }]; } catch { return []; }
-        });
       }
     } catch {
       // The phone will ask to be linked again; no workouts are in this file.
@@ -134,13 +132,13 @@ export class Store implements HostStore {
       const d = readable(await fs.readFile(path.join(this.dir, 'backups', name), 'utf8'));
       if (!d) continue;
       this.adopt(d);
-      this.notice = `Iron Forge couldn't read its data file, so it went back to the copy from ${name.slice(11, 21)}. Anything newer comes back from your phone when it next syncs.`;
+      this.notice = `Smick couldn't read its data file, so it went back to the copy from ${name.slice(11, 21)}. Anything newer comes back from your phone when it next syncs.`;
       // An older copy: what is missing from it was not deleted.
       this.meta = { epoch: randomUUID(), version: (d.PC?.version ?? 0) + 1000, changedAt: {} };
       await this.write();
       return;
     }
-    this.notice = "Iron Forge couldn't read its data file and had no copy to go back to. It will fill up again when your phone next syncs.";
+    this.notice = "Smick couldn't read its data file and had no copy to go back to. It will fill up again when your phone next syncs.";
   }
 
   private adopt(d: Saved): void {
@@ -150,13 +148,13 @@ export class Store implements HostStore {
   }
 
   async backups(): Promise<string[]> {
-    return (await fs.readdir(path.join(this.dir, 'backups'))).filter(n => /^iron-forge-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort();
+    return (await fs.readdir(path.join(this.dir, 'backups'))).filter(n => /^smick-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort();
   }
 
   /** The file as it was before today's first change becomes that day's copy. */
   private async keepDailyCopy(): Promise<void> {
     if (!existsSync(this.file(DATA_FILE))) return;
-    const copy = path.join(this.dir, 'backups', `iron-forge-${day()}.json`);
+    const copy = path.join(this.dir, 'backups', `smick-${day()}.json`);
     if (!existsSync(copy)) await fs.copyFile(this.file(DATA_FILE), copy);
     const all = await this.backups();
     for (const old of all.slice(0, Math.max(0, all.length - DAYS_KEPT))) await fs.rm(path.join(this.dir, 'backups', old));
@@ -169,7 +167,7 @@ export class Store implements HostStore {
   }
 
   private saveDevice(): Promise<void> {
-    const d: DeviceFile = { ...this.device, phones: this.device.phones.map(p => ({ ...p, key: this.vault.lock(p.key) })) };
+    const d: DeviceFile = this.device;
     return writeSafely(this.file(DEVICE_FILE), JSON.stringify(d, null, 2));
   }
 
@@ -258,7 +256,7 @@ export class Store implements HostStore {
    */
   async importBackup(text: string): Promise<{ workouts: number }> {
     const d = readable(text);
-    if (!d || !PARTS.some(p => d[p] !== undefined)) throw new Error("That isn't an Iron Forge backup file.");
+    if (!d || !PARTS.some(p => d[p] !== undefined)) throw new Error("That isn't a Smick backup file.");
     const changes = new Map<RecordKey, unknown>();
     for (const p of PARTS) for (const [k, v] of recordsIn(p, d[p])) changes.set(k, v);
     const before = Object.keys(this.held).filter(k => kindOf(k) === 'workout').length;

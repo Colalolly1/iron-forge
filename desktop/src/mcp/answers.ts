@@ -12,7 +12,7 @@ import { DAY_NAMES, planFor, weekDates, workoutsOn } from '../../../src/utils/pl
 import { addDays, bestSession, buildLifts, byDate, Lift, measured, periodFor, sessionValue, startOfDay, weightSeries } from '../../../src/utils/stats';
 import { gainText, liftGain, nextTarget, PART_LABELS, pctText, pickTarget, spanText, StatsRange, strengthReport, targetGap, targetText } from '../../../src/utils/strength';
 
-export const dataFile = () => process.env.IRON_FORGE_FILE || path.join(process.env.APPDATA || path.join(homedir(), 'AppData', 'Roaming'), 'Iron Forge', 'Data', 'iron-forge.json');
+export const dataFile = () => process.env.IRON_FORGE_FILE || path.join(process.env.APPDATA || path.join(homedir(), 'AppData', 'Roaming'), 'Smick', 'Data', 'smick.json');
 
 /** Said to the person through Claude, not a fault in the add-on. */
 export class NotReady extends Error {}
@@ -22,7 +22,7 @@ let kept: { at: string; all: All } | null = null;
 
 function read(): All {
   const file = dataFile();
-  if (!existsSync(file)) throw new NotReady("There is no Iron Forge data on this PC yet. Open the Iron Forge app on this PC and link the phone, then ask again.");
+  if (!existsSync(file)) throw new NotReady("There is no Smick data on this PC yet. Open the Smick app on this PC and link the phone, then ask again.");
   const s = statSync(file);
   const at = `${s.mtimeMs}/${s.size}`;
   if (kept?.at !== at) {
@@ -103,7 +103,7 @@ const RANGES: Record<StatsRange, string> = { month: 'last 30 days', quarter: 'la
 
 export function overview(now = new Date()): string {
   const a = read();
-  if (!a.workouts.length) throw new NotReady('Iron Forge is on this PC but has no workouts yet. Link the phone in the Iron Forge app first.');
+  if (!a.workouts.length) throw new NotReady('Smick is on this PC but has no workouts yet. Link the phone in the Smick app first.');
   const week = weekDates(a.profile.startOfWeek ?? 1, now);
   const done = week.reduce((k, d) => k + workoutsOn(a.workouts, d).length, 0);
   const target = pickTarget(a.lifts, a.unit as 'kg' | 'lbs', now);

@@ -17,12 +17,12 @@ export async function make(common) {
   const { TOOLS } = await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
   writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({
     manifest_version: '0.3',
-    name: 'iron-forge',
-    display_name: 'Iron Forge',
+    name: 'smick',
+    display_name: 'Smick',
     version,
-    description: 'Lets Claude read your Iron Forge workouts.',
-    long_description: 'Ask Claude about your training: what you did, how your lifts are moving, what is planned and how to do an exercise. It reads the copy Iron Forge keeps on this PC and can\'t change anything.',
-    author: { name: 'Iron Forge' },
+    description: 'Lets Claude read your Smick workouts.',
+    long_description: 'Ask Claude about your training: what you did, how your lifts are moving, what is planned and how to do an exercise. It reads the copy Smick keeps on this PC and can\'t change anything.',
+    author: { name: 'Smick' },
     license: 'MIT',
     icon: 'icon.png',
     server: { type: 'node', entry_point: 'server/index.js', mcp_config: { command: 'node', args: ['${__dirname}/server/index.js'], env: {} } },
@@ -31,6 +31,6 @@ export async function make(common) {
     compatibility: { platforms: ['win32', 'darwin', 'linux'], runtimes: { node: '>=18.0.0' } },
   }, null, 2));
   copyFileSync(at('assets/icon.png'), path.join(dir, 'icon.png'));
-  if (!(await packExtension({ extensionPath: dir, outputPath: at('out/iron-forge.mcpb'), silent: true }))) throw new Error('The Claude add-on could not be packed.');
+  if (!(await packExtension({ extensionPath: dir, outputPath: at('out/smick.mcpb'), silent: true }))) throw new Error('The Claude add-on could not be packed.');
   rmSync(dir, { recursive: true });
 }

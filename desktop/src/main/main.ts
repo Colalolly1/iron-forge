@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, safeStorage, session, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, session, shell, Tray } from 'electron';
 import { existsSync } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
@@ -7,11 +7,11 @@ import type { RecordKey } from '../../../src/sync/records';
 import { partOf } from '../../../src/sync/records';
 import type { Api, Settings, Status } from '../api';
 import { homeAddresses, SyncServer } from './server';
-import { Store, Vault } from './store';
+import { Store } from './store';
 
-app.setName('Iron Forge');
+app.setName('Smick');
 // Kept apart from Electron's own files, in a folder a person can recognise.
-const dir = process.env.IRON_FORGE_DIR || path.join(app.getPath('appData'), 'Iron Forge', 'Data');
+const dir = process.env.IRON_FORGE_DIR || path.join(app.getPath('appData'), 'Smick', 'Data');
 app.setPath('userData', path.join(path.dirname(dir), path.basename(dir) === 'Data' ? 'App' : `${path.basename(dir)}-app`));
 if (process.platform === 'win32') app.setAppUserModelId('com.ironforge.desktop');
 
@@ -23,11 +23,6 @@ app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND');
 
 const port = Number(process.env.IRON_FORGE_PORT) || undefined;
 const startedQuietly = process.argv.includes('--quiet');
-
-const vault: Vault = {
-  lock: plain => (safeStorage.isEncryptionAvailable() ? `s:${safeStorage.encryptString(plain).toString('base64')}` : `p:${plain}`),
-  unlock: locked => (locked.startsWith('s:') ? safeStorage.decryptString(Buffer.from(locked.slice(2), 'base64')) : locked.slice(2)),
-};
 
 let store: Store;
 let host: Host;
@@ -58,14 +53,14 @@ function openWindow(): void {
   const c = chrome();
   win = new BrowserWindow({
     width: 1360, height: 880, minWidth: 980, minHeight: 640, show: false,
-    title: 'Iron Forge', icon: asset('icon.png'), backgroundColor: c.back,
+    title: 'Smick', icon: asset('icon.png'), backgroundColor: c.back,
     titleBarStyle: 'hidden',
     ...(process.platform === 'win32' ? { titleBarOverlay: { color: c.back, symbolColor: c.ink, height: 40 } } : {}),
     webPreferences: { preload: path.join(app.getAppPath(), 'out', 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
   win.removeMenu();
   win.once('ready-to-show', () => win?.show());
-  // The window shows Iron Forge and nothing else.
+  // The window shows Smick and nothing else.
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.on('close', e => {
@@ -83,9 +78,9 @@ function openWindow(): void {
 function showTray(): void {
   if (tray) return;
   tray = new Tray(nativeImage.createFromPath(asset(process.platform === 'win32' ? 'icon.ico' : 'tray.png')));
-  tray.setToolTip('Iron Forge is keeping in step with your phone');
+  tray.setToolTip('Smick is keeping in step with your phone');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open Iron Forge', click: openWindow },
+    { label: 'Open Smick', click: openWindow },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]));
@@ -100,7 +95,7 @@ function startWithWindows(): void {
 
 // ─── What the window can ask for ────────────────────────────────────────────
 
-const claudeAddOn = () => path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), app.isPackaged ? 'iron-forge.mcpb' : 'out/iron-forge.mcpb');
+const claudeAddOn = () => path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), app.isPackaged ? 'smick.mcpb' : 'out/smick.mcpb');
 
 const answers: { [K in keyof Omit<Api, 'onData' | 'onStatus'>]: (...a: any[]) => ReturnType<Api[K]> } = {
   data: async () => store.data,
@@ -144,9 +139,9 @@ const answers: { [K in keyof Omit<Api, 'onData' | 'onStatus'>]: (...a: any[]) =>
     tell('status');
   },
   addToClaude: async () => {
-    if (!existsSync(claudeAddOn())) return { ok: false, why: 'This copy of Iron Forge came without the Claude add-on.' };
+    if (!existsSync(claudeAddOn())) return { ok: false, why: 'This copy of Smick came without the Claude add-on.' };
     // Copied out, because it is opened by another program and has to outlive an update of this one.
-    const copy = path.join(dir, 'iron-forge.mcpb');
+    const copy = path.join(dir, 'smick.mcpb');
     await fs.copyFile(claudeAddOn(), copy);
     const why = await shell.openPath(copy);
     if (!why) return { ok: true };
@@ -154,12 +149,12 @@ const answers: { [K in keyof Omit<Api, 'onData' | 'onStatus'>]: (...a: any[]) =>
     return { ok: false, why: "Windows doesn't know what opens this file yet. Install the Claude app, then try again, or drag the file that was just shown into Claude's Settings, under Extensions." };
   },
   importBackup: async () => {
-    const r = await dialog.showOpenDialog(win!, { title: 'Open a backup from your phone', filters: [{ name: 'Iron Forge backup', extensions: ['json'] }], properties: ['openFile'] });
+    const r = await dialog.showOpenDialog(win!, { title: 'Open a backup from your phone', filters: [{ name: 'Smick backup', extensions: ['json'] }], properties: ['openFile'] });
     if (r.canceled || !r.filePaths[0]) return null;
     return store.importBackup(await fs.readFile(r.filePaths[0], 'utf8'));
   },
   saveBackup: async () => {
-    const r = await dialog.showSaveDialog(win!, { title: 'Save a backup', defaultPath: path.join(app.getPath('documents'), `iron-forge-backup-${new Date().toISOString().slice(0, 10)}.json`) });
+    const r = await dialog.showSaveDialog(win!, { title: 'Save a backup', defaultPath: path.join(app.getPath('documents'), `smick-backup-${new Date().toISOString().slice(0, 10)}.json`) });
     if (r.canceled || !r.filePath) return null;
     await fs.writeFile(r.filePath, store.backupText(), 'utf8');
     return r.filePath;
@@ -179,7 +174,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     session.defaultSession.setSpellCheckerEnabled(false);
     session.defaultSession.setPermissionRequestHandler((_w, _p, done) => done(false));
-    store = await Store.open(dir, vault);
+    store = await Store.open(dir);
     host = new Host(store, {
       linked: () => { startWithWindows(); tell('status'); },
       codeChanged: () => tell('status'),
@@ -196,7 +191,7 @@ if (!app.requestSingleInstanceLock()) {
     if (startedQuietly && store.phones().length > 0) showTray();
     else openWindow();
   }).catch(e => {
-    dialog.showErrorBox('Iron Forge could not start', String(e?.message ?? e));
+    dialog.showErrorBox('Smick could not start', String(e?.message ?? e));
     app.quit();
   });
 }

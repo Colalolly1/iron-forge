@@ -62,7 +62,7 @@ function App() {
     <ForgeProvider saved={saved} status={status} at={at} go={go} guide={setGuide} say={say}>
       <div className="app">
         <nav className="nav" aria-label="Pages">
-          <div className="brand"><Mark />Iron Forge</div>
+          <div className="brand"><Mark />Smick</div>
           {PAGES.map(p => <button key={p.page} className="go" aria-current={at.page === p.page ? 'page' : undefined} onClick={() => go(p.page)}><p.icon size={18} />{p.label}</button>)}
           <div className="grow" />
           {phone && <button className="phone" onClick={() => go('settings')}><Smartphone size={18} /><b>{phone.name}</b><span>{agoShort(phone.lastSync)}</span></button>}

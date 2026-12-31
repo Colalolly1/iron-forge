@@ -641,7 +641,7 @@ export interface MappingRow {
 export interface StrongPlan {
   /** Workouts to add, oldest first. */
   toAdd: Workout[];
-  /** Exercises to add for names GymApp doesn't have (only those the workouts use). */
+  /** Exercises to add for names Smick doesn't have (only those the workouts use). */
   newExercises: Exercise[];
   /** Every exercise in the workouts being added, and where it goes. */
   mapping: MappingRow[];
@@ -673,7 +673,7 @@ export interface StrongImportInput {
   csv: string;
   /** The log as it is now. */
   existing: Workout[];
-  /** Every exercise GymApp knows: the library (with any edits) and custom ones. */
+  /** Every exercise Smick knows: the library (with any edits) and custom ones. */
   exercises: Exercise[];
   weightUnit: Unit;
 }
@@ -888,7 +888,7 @@ export function planStrongImport(input: StrongImportInput): StrongPlan {
     if (duration > 0) workout.endTime = new Date(t + Math.round(duration * 60) * 1000).toISOString();
     if (g.notes) workout.notes = g.notes;
 
-    // Already in the log: imported before, or the same session logged in GymApp too.
+    // Already in the log: imported before, or the same session logged in Smick too.
     const name = normName(workout.name);
     const dup =
       existingIds.has(id) ||
@@ -987,7 +987,7 @@ function resolveExercises(
     claims.set(k, target ? { exercise: target, how: 'matched' } : { exercise: null, how: 'new' });
   }
 
-  // One GymApp exercise per Strong exercise.
+  // One Smick exercise per Strong exercise.
   const holder = new Map<string, string>();
   for (const [k, c] of claims) {
     if (!c.exercise) continue;
@@ -1065,18 +1065,18 @@ export function describePlan(p: StrongPlan): string {
   const lines: string[] = [];
   lines.push(`${count(p.toAdd.length, 'workout')}, ${count(p.sets, 'set')}, from ${day(p.first)} to ${day(p.last)}.`);
   const added = p.newExercises.length;
-  lines.push(`${count(p.mapping.length, 'exercise')}: ${p.mapping.length - added} already in GymApp, ${added} to be added.`);
+  lines.push(`${count(p.mapping.length, 'exercise')}: ${p.mapping.length - added} already in Smick, ${added} to be added.`);
   const w = p.weight;
   if (w.file === null) {
     if (p.toAdd.some(x => x.exercises.some(e => e.sets.some(s => s.weight !== 0)))) {
-      lines.push(`The file doesn't say kg or lbs, so weights are read as ${w.app}, GymApp's unit.`);
+      lines.push(`The file doesn't say kg or lbs, so weights are read as ${w.app}, Smick's unit.`);
     }
   } else if (w.file === 'mixed') {
     lines.push(`Weights are in kg and lbs; all will be in ${w.app}.`);
   } else if (w.converted) {
     lines.push(`Weights are in ${w.file} and will be changed to ${w.app}.`);
   } else {
-    lines.push(`Weights are in ${w.file}, as in GymApp.`);
+    lines.push(`Weights are in ${w.file}, as in Smick.`);
   }
   if (p.distanceAssumed) lines.push(`Distances don't say their unit, so they're read as ${p.distanceAssumed}.`);
   if (p.dateOrderAssumed) lines.push('Dates are read day first: 5/3 is 5 March.');
@@ -1092,7 +1092,7 @@ export function describeMapping(p: StrongPlan): string {
   const added = p.mapping.filter(m => m.how === 'new');
   const parts: string[] = [];
   if (matched.length) {
-    parts.push(`Already in GymApp (${matched.length})\n` + matched.map(m => `${m.strongName} → ${m.exerciseName}`).join('\n'));
+    parts.push(`Already in Smick (${matched.length})\n` + matched.map(m => `${m.strongName} → ${m.exerciseName}`).join('\n'));
   }
   if (added.length) {
     parts.push(`To be added (${added.length})\n` + added.map(m => `${m.strongName}: ${MUSCLE_GROUP_LABELS[m.muscle]}`).join('\n'));

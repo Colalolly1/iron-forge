@@ -14,7 +14,7 @@ import { TOOLS } from '../src/mcp/tools';
 const root = process.env.DESKTOP!;
 const mcpb = (...args: string[]) => execFileSync(process.execPath, [path.join(root, 'node_modules/@anthropic-ai/mcpb/dist/cli/cli.js'), ...args], { encoding: 'utf8' });
 const home = mkdtempSync(path.join(tmpdir(), 'iron-forge-mcp-'));
-const data = path.join(home, 'Iron Forge', 'Data', 'iron-forge.json');
+const data = path.join(home, 'Smick', 'Data', 'smick.json');
 let client: Client;
 
 const day = 86400000;
@@ -35,7 +35,7 @@ const ask = async (name: string, args: Record<string, unknown> = {}) => {
 };
 
 before(async () => {
-  const pack = path.join(root, 'out', 'iron-forge.mcpb');
+  const pack = path.join(root, 'out', 'smick.mcpb');
   assert.ok(existsSync(pack), 'build the app first');
   mcpb('unpack', pack, path.join(home, 'add-on'));
   const manifest = JSON.parse(readFileSync(path.join(home, 'add-on', 'manifest.json'), 'utf8'));

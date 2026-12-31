@@ -76,7 +76,7 @@ async function hello(address: string, wait = 1500): Promise<FoundPc | null> {
   try {
     const { status, body } = await ask(`http://${address}:${PORT}${PATH}/hello`, wait);
     if (status !== 200 || body?.app !== 'iron-forge' || typeof body.id !== 'string') return null;
-    if (body.protocol !== PROTOCOL) throw new Error(body.protocol > PROTOCOL ? 'Your PC has a newer Iron Forge. Update the app on this phone.' : 'Update Iron Forge on your PC.');
+    if (body.protocol !== PROTOCOL) throw new Error(body.protocol > PROTOCOL ? 'Your PC has a newer Smick. Update the app on this phone.' : 'Update Smick on your PC.');
     return { id: body.id, name: String(body.name || 'My PC'), address };
   } catch (e) {
     if (e instanceof Unreachable) return null;
@@ -98,7 +98,7 @@ async function myStreet(): Promise<string | null> {
   }
 }
 
-/** Knocks on every address on this Wi-Fi for a PC with Iron Forge open. */
+/** Knocks on every address on this Wi-Fi for a PC with Smick open. */
 async function look(where: string, want?: string): Promise<FoundPc[]> {
   const doors = Array.from({ length: 254 }, (_, i) => `${where}.${i + 1}`);
   const found: FoundPc[] = [];
@@ -147,10 +147,10 @@ async function findLinked(link: Link, asked: boolean): Promise<Link> {
   if ((await hello(link.address, 2500))?.id === link.pcId) return link;
   if (!here) throw new Unreachable('Connect this phone to the same Wi-Fi as your PC.');
   // A whole look round takes a few seconds, so it isn't done over and over while the PC is off.
-  if (!asked && Date.now() - lastLook < 10 * 60 * 1000) throw new Unreachable("Can't reach your PC. Is it on, with Iron Forge open?");
+  if (!asked && Date.now() - lastLook < 10 * 60 * 1000) throw new Unreachable("Can't reach your PC. Is it on, with Smick open?");
   lastLook = Date.now();
   const [pc] = await look(here, link.pcId);
-  if (!pc) throw new Unreachable("Can't reach your PC. Is it on, with Iron Forge open?");
+  if (!pc) throw new Unreachable("Can't reach your PC. Is it on, with Smick open?");
   const moved = { ...link, address: pc.address, pcName: pc.name };
   await saveLink(moved);
   return moved;
@@ -224,7 +224,7 @@ export async function linkWithCode(code: string, address?: string): Promise<stri
     pcs = await look(here);
   }
   if (pcs.length === 0) {
-    throw new Error("Couldn't find your PC. Check that Iron Forge is open on it, that both are on the same Wi-Fi, and that Windows was allowed to let it through.");
+    throw new Error("Couldn't find your PC. Check that Smick is open on it, that both are on the same Wi-Fi, and that Windows was allowed to let it through.");
   }
   let link: Link | null = null;
   let why: unknown = null;
@@ -241,7 +241,7 @@ export async function linkWithCode(code: string, address?: string): Promise<stri
   let copy = '';
   if (Platform.OS === 'android' && (await getWorkouts()).length > 0) {
     try {
-      const name = await saveToPhone(await exportAllData(), `gymapp-backup-before-linking-${new Date().toISOString().slice(0, 10)}.json`, JSON_FILE);
+      const name = await saveToPhone(await exportAllData(), `smick-backup-before-linking-${new Date().toISOString().slice(0, 10)}.json`, JSON_FILE);
       copy = ` A backup of everything was saved in Downloads first, as ${name}.`;
     } catch {
       copy = ' The backup to Downloads could not be saved, but linking only adds to your data.';

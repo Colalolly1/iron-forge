@@ -6,8 +6,8 @@ import { TOOLS } from './tools';
 
 declare const VERSION: string;
 
-const server = new McpServer({ name: 'iron-forge', title: 'Iron Forge', version: VERSION }, {
-  instructions: "Iron Forge is the person's own gym log, kept on this PC in step with their phone. Look things up here whenever they ask about their training, a lift, their plan or their progress; training_overview is a good first look. It is read-only: to change a workout, template or plan they use the Iron Forge app.",
+const server = new McpServer({ name: 'smick', title: 'Smick', version: VERSION }, {
+  instructions: "Smick is the person's own gym log, kept on this PC in step with their phone. Look things up here whenever they ask about their training, a lift, their plan or their progress; training_overview is a good first look. It is read-only: to change a workout, template or plan they use the Smick app.",
 });
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
@@ -19,7 +19,7 @@ function tool<S extends z.ZodRawShape>(name: keyof typeof TOOLS, inputSchema: S,
     try {
       return { content: [{ type: 'text' as const, text: answer(a ?? {}) }] };
     } catch (e: any) {
-      const why = e instanceof look.NotReady ? e.message : `Iron Forge's data couldn't be read: ${e?.message ?? e}`;
+      const why = e instanceof look.NotReady ? e.message : `Smick's data couldn't be read: ${e?.message ?? e}`;
       return { content: [{ type: 'text' as const, text: why }], isError: !(e instanceof look.NotReady) };
     }
   }) as any);

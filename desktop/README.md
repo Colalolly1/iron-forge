@@ -1,10 +1,10 @@
-# Iron Forge for Windows
+# Smick for Windows
 
 Everything in the phone app, on a bigger screen: how much stronger you are, which muscles you've worked this week, every workout, every lift, your plan and templates, your measurements, and how to do each exercise with a figure that moves.
 
 ## Set up
 
-1. **Install it.** Run `Iron-Forge-Setup-….exe`. Windows will probably say it doesn't recognise the publisher, because the installer isn't signed: choose **More info**, then **Run anyway**.
+1. **Install it.** Run `Smick-Setup-….exe`. Windows will probably say it doesn't recognise the publisher, because the installer isn't signed: choose **More info**, then **Run anyway**.
 2. **Update the phone app** to 1.3.0 or later. Install it over the one you have. Don't uninstall the old one: that deletes your workouts.
 3. **Link them, once.** On the PC choose **Link phone**. If Windows asks about the network, choose **Allow**. On the phone open **Profile**, scroll down to **Link to your PC** and type the code.
 
@@ -24,9 +24,9 @@ It works with the Claude app on this PC, not with Claude on the phone or on the 
 
 ## How it works
 
-- **Your data** is in `%APPDATA%\Iron Forge\Data`: one readable file, a copy for each day for 30 days, and `replaced.jsonl`, which holds the older version of anything that was changed on both sides at once. Uninstalling the app leaves it all there.
+- **Your data** is in `%APPDATA%\Smick\Data`: one readable file, a copy for each day for 30 days, and `replaced.jsonl`, which holds the older version of anything that was changed on both sides at once. Uninstalling the app leaves it all there.
 - **Syncing** is direct, from the phone to the PC. Each side compares what it has with what the two last agreed on, so a change, an addition and a deletion can be told apart. If the same thing was changed on both, the later change wins and the other is put aside. If a lot of workouts vanish from one side at once, nothing is deleted until you say so.
-- **The link** uses the code to agree on a key that never crosses the network (CPace), and everything after that is encrypted (XChaCha20-Poly1305). A code works for ten minutes and allows five guesses.
+- **The link** uses the code to agree on a key that never crosses the network (CPace), and everything after that is encrypted (XChaCha20-Poly1305). A code works for ten minutes and allows five guesses. The PC keeps the key in `device.json` beside your data, so don't share that file.
 - **Nothing else** is contacted. The app has no updates, accounts or tracking, and its window can't open a web page.
 
 The workout in progress, the rest timer, sounds and vibration stay on the phone. Workouts can be read on the PC but are edited on the phone; templates, the plan, measurements and your weekly goal can be changed on either.
@@ -43,7 +43,7 @@ npm start            # build and open it
 npm run check        # types
 npm test             # syncing, and the Claude add-on (run a build first)
 node test/window.mjs node_modules/electron/dist/electron shots .   # opens every page (electron.exe on Windows)
-npm run installer    # makes installer/Iron-Forge-Setup-….exe
+npm run installer    # makes installer/Smick-Setup-….exe
 ```
 
 On Linux the installer step also needs Wine, with 32-bit support.

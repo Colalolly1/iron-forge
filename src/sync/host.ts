@@ -198,7 +198,7 @@ export class Host {
         this.events.unlinked?.(phone.id);
         return { ok: true };
       default:
-        return { error: 'This PC needs a newer Iron Forge.' };
+        return { error: 'This PC needs a newer Smick.' };
     }
   }
 }

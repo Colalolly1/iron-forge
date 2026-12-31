@@ -13,7 +13,7 @@ export function LinkSteps({ status }: { status: Status }) {
       {status.trouble ? <p style={{ margin: '18px 0' }}>{status.trouble}</p> : <div className="code" aria-label={c ? `Code ${c}` : undefined}><span>{c?.slice(0, 3) ?? '···'}</span><span>{c?.slice(3) ?? '···'}</span></div>}
       <p className="soft" style={{ marginBottom: 22 }}>Waiting for your phone. You only do this once.</p>
       <ol className="how">
-        <li><span>If Windows asks about letting Iron Forge through, choose <b>Allow</b>. Without that your phone can't reach it.</span></li>
+        <li><span>If Windows asks about letting Smick through, choose <b>Allow</b>. Without that your phone can't reach it.</span></li>
         <li><span>Put your phone on the same Wi-Fi as this PC.</span></li>
         <li><span>On the phone, open <b>Profile</b>, scroll down to <b>Link to your PC</b> and type the code.</span></li>
       </ol>
@@ -63,12 +63,12 @@ export function Settings() {
           ))}
           {status.trouble && <p style={{ padding: '4px 0 12px' }}>{status.trouble}</p>}
           <div className="opt"><div><b>{phone ? 'Link another phone' : 'Link your phone'}</b><p>They sync by themselves whenever both are on your home Wi-Fi.</p></div><button className={`btn small ${phone ? '' : 'hot'}`} onClick={() => setLink(true)}>Show the code</button></div>
-          <div className="opt"><div><b>Keep syncing with the window closed</b><p>Iron Forge starts with Windows and runs quietly, so your phone always finds it.</p></div><Switch label="Keep syncing with the window closed" on={s.background} onChange={v => forge.saveSettings({ background: v })} /></div>
+          <div className="opt"><div><b>Keep syncing with the window closed</b><p>Smick starts with Windows and runs quietly, so your phone always finds it.</p></div><Switch label="Keep syncing with the window closed" on={s.background} onChange={v => forge.saveSettings({ background: v })} /></div>
         </section>
 
         <section className="panel">
           <h2>Claude</h2>
-          <div className="opt"><div><b>Let Claude see your training</b><p>Adds Iron Forge to the Claude app on this PC, so you can ask about your workouts there. It can look but not change anything. What it looks up is sent to Claude to answer you.</p></div>
+          <div className="opt"><div><b>Let Claude see your training</b><p>Adds Smick to the Claude app on this PC, so you can ask about your workouts there. It can look but not change anything. What it looks up is sent to Claude to answer you.</p></div>
             <button className="btn small" disabled={status.claude === 'missing'} onClick={() => tryIt(async () => { const r = await forge.addToClaude(); return r.ok ? 'Opened in Claude. Choose Install there.' : r.why; })}>Add to Claude</button></div>
         </section>
 
@@ -84,7 +84,7 @@ export function Settings() {
           <div className="opt"><div><b>Save a backup somewhere else</b><p>One file with everything. Your phone can read it too.</p></div><button className="btn small" onClick={() => tryIt(async () => ((await forge.saveBackup()) ? 'Backup saved' : null))}>Save</button></div>
           <div className="opt"><div><b>Bring in a backup from your phone</b><p>Adds what's in the file. Nothing here is removed.</p></div><button className="btn small" onClick={() => tryIt(async () => { const r = await forge.importBackup(); return r && `Added ${plural(r.workouts, 'workout')}`; })}>Open</button></div>
         </section>
-        <p className="soft" style={{ fontSize: 13 }}>Iron Forge {status.version} on {status.pcName}</p>
+        <p className="soft" style={{ fontSize: 13 }}>Smick {status.version} on {status.pcName}</p>
       </div>
       {link && <Sheet label="Link phone" className="edit" onClose={() => setLink(false)}><div className="title"><h1>Type this into your phone</h1><Close onClick={() => setLink(false)} /></div><LinkSteps status={status} /></Sheet>}
     </div></div>

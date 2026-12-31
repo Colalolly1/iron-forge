@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { Line, linkTo, syncRound, Unlinked, WrongCode } from '../../src/sync/client';
@@ -8,7 +8,7 @@ import { Host } from '../../src/sync/host';
 import { fingerprint } from '../../src/sync/records';
 import { DEFAULT_PROFILE } from '../../src/utils/storage';
 import { Store } from '../src/main/store';
-import { memory, newDir, phone, vault, workout, World } from './world';
+import { memory, newDir, phone, workout, World } from './world';
 
 const ids = (ws: { id: string }[] | undefined) => (ws ?? []).map(w => w.id).sort();
 const agree = async (w: World) => { const b = await w.both(); assert.deepEqual(b.phone, b.pc); };
@@ -145,9 +145,9 @@ test('a PC put back from an old copy does not delete from the phone', async () =
   await w.linkUp();
   await w.sync();
   const copies = path.join(w.pc.dir, 'backups');
-  writeFileSync(path.join(copies, 'iron-forge-2026-01-01.json'), JSON.stringify({ WORKOUTS: [workout('w0', 0, 10)], PC: { epoch: 'x', version: 1, changedAt: {} } }));
+  writeFileSync(path.join(copies, 'smick-2026-01-01.json'), JSON.stringify({ WORKOUTS: [workout('w0', 0, 10)], PC: { epoch: 'x', version: 1, changedAt: {} } }));
   for (const f of readdirSync(copies)) if (!f.includes('2026-01-01')) writeFileSync(path.join(copies, f), '{broken');
-  writeFileSync(path.join(w.pc.dir, 'iron-forge.json'), '{"WORKOUTS":[{"id":"w0"');
+  writeFileSync(path.join(w.pc.dir, 'smick.json'), '{"WORKOUTS":[{"id":"w0"');
   await w.restartPc();
   assert.match(w.pc.notice!, /went back to the copy/);
   assert.equal(ids(w.pc.data.WORKOUTS).length, 1);
@@ -225,7 +225,9 @@ test('linking: a wrong code is refused, guesses run out, and nothing secret is s
   assert.equal(w.pc.phones()[0].key, w.link!.key);
   assert.ok(!w.sent.join().includes(w.link!.key));
   assert.equal(w.host.currentCode(), null, 'the code works once');
-  assert.ok(!readFileSync(path.join(w.pc.dir, 'device.json'), 'utf8').includes(`"${w.link!.key}"`), 'and the key is not in the open on the PC');
+  await phone.saveWorkout(workout('w1', 1));
+  await w.sync();
+  assert.ok(!readFileSync(path.join(w.pc.dir, 'smick.json'), 'utf8').includes(w.link!.key), 'and the key stays out of the workouts file, which Claude and backups read');
 });
 
 test('messages can not be read, replayed, altered or sent by someone else', async () => {
@@ -244,6 +246,18 @@ test('messages can not be read, replayed, altered or sent by someone else', asyn
   await assert.rejects(stranger.open(), Unlinked);
   await w.pc.forgetPhone(w.link!.phone);
   await assert.rejects(w.sync(), Unlinked);
+});
+
+test('a link is safe the moment it is made: the data folder alone is enough', async () => {
+  const w = await World.make();
+  await phone.saveWorkout(workout('w1', 1));
+  await w.linkUp();
+  const copy = newDir();
+  cpSync(w.pc.dir, copy, { recursive: true });
+  w.pc = await Store.open(copy);
+  w.host = new Host(w.pc);
+  await w.sync();
+  assert.deepEqual(ids(w.pc.data.WORKOUTS), ['w1']);
 });
 
 test('a PC restarted half-way carries on', async () => {

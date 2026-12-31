@@ -1,4 +1,4 @@
-// Iron Forge — Pure monochrome theme for e-ink displays
+// Smick — Pure monochrome theme for e-ink displays
 export const Colors = {
   // Backgrounds — pure black
   bg: '#000000',

@@ -32,7 +32,7 @@ export async function linkTo(
   const attempt = randomId();
   const mine = beginLink(code, attempt, phone, pc.id);
   const first = await post('link', { step: 'share', attempt, phone, share: mine.share });
-  if (first.status === 409) throw new Error('Open Link phone in Iron Forge on your PC, then use the code it shows.');
+  if (first.status === 409) throw new Error('Open Link phone in Smick on your PC, then use the code it shows.');
   if (first.status !== 200) throw new Error("Your PC didn't accept that. Try again.");
   let keys;
   try {

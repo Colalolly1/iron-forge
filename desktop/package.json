@@ -1,10 +1,10 @@
 {
-  "name": "iron-forge-desktop",
-  "productName": "Iron Forge",
+  "name": "smick",
+  "productName": "Smick",
   "version": "1.0.0",
   "private": true,
   "description": "Your workouts on your PC, in step with your phone.",
-  "author": "Iron Forge",
+  "author": "Smick",
   "license": "MIT",
   "main": "out/main.js",
   "scripts": {
@@ -35,7 +35,7 @@
   },
   "build": {
     "appId": "com.ironforge.desktop",
-    "productName": "Iron Forge",
+    "productName": "Smick",
     "copyright": "MIT licensed",
     "directories": {
       "output": "installer",
@@ -43,7 +43,7 @@
     },
     "files": [
       "out/**/*",
-      "!out/iron-forge.mcpb",
+      "!out/smick.mcpb",
       "assets/icon.png",
       "assets/icon.ico",
       "assets/tray.png",
@@ -52,8 +52,8 @@
     ],
     "extraResources": [
       {
-        "from": "out/iron-forge.mcpb",
-        "to": "iron-forge.mcpb"
+        "from": "out/smick.mcpb",
+        "to": "smick.mcpb"
       }
     ],
     "electronLanguages": [
@@ -79,11 +79,8 @@
       "createStartMenuShortcut": true,
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "Iron-Forge-Setup-${version}.exe"
+      "artifactName": "Smick-Setup-${version}.exe"
     },
-    "publish": null,
-    "toolsets": {
-      "wine": "1.0.1"
-    }
+    "publish": null
   }
 }

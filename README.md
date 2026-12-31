@@ -1,10 +1,10 @@
-# Iron Forge
+# Smick
 
 An offline strength-training workout tracker for Android, built with React Native and Expo.
 
-Iron Forge is built around one idea: logging a set should take a few seconds, and your training history should stay yours. There are no accounts and no sync. The source contains no network calls at all. Everything is stored on the phone, and you can back it all up to a file whenever you like.
+Smick is built around one idea: logging a set should take a few seconds, and your training history should stay yours. There are no accounts. Everything is stored on the phone, and you can back it all up to a file whenever you like. The only thing it ever talks to is your own PC, over your home Wi-Fi, and only if you link one.
 
-The app shows up on the phone as **GymApp** (that is its display name in `app.json`). The project and repo are Iron Forge.
+It used to be called Iron Forge. The repo, the app's ID (`com.ironforge.app`) and the names its data is stored under still say so, on purpose: changing them would make the phone treat it as a different app and leave your workouts behind.
 
 ## Features
 
@@ -71,12 +71,14 @@ React Native 0.83 and React 19 on Expo SDK 55, written in TypeScript. React Navi
 | `src/data/` | Built-in exercise library and starter templates |
 | `src/figure/` | The moving figure: the body, the equipment, the drawing, and how each exercise is done (`moves/`) |
 | `src/utils/` | Storage, planning logic, body-part targets, CSV and JSON import and export |
+| `src/sync/` | Linking with a PC and keeping the two in step |
 | `src/theme/` | Colours, spacing and type sizes |
+| `desktop/` | The Windows app |
 | `assets/` | Icons, splash image and the bell sound |
 
 ## Ideas
 
-`SYNC-PLAN.md` is a plan for syncing between devices. It is not built.
+`SYNC-PLAN.md` is an older plan for syncing through a Mac. The Windows app was built instead.
 
 ## Licence
 

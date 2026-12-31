@@ -11,7 +11,6 @@ import { Store } from '../src/main/store';
 import { memory } from './async-storage';
 
 export { phone, memory };
-export const vault = { lock: (s: string) => `x${s}`, unlock: (s: string) => s.slice(1) };
 export const newDir = () => mkdtempSync(path.join(tmpdir(), 'iron-forge-pc-'));
 
 export const workout = (id: string, day: number, kg = 60, extra: Partial<Workout> = {}): Workout => ({
@@ -37,12 +36,12 @@ export class World {
 
   static async make(dir = newDir()): Promise<World> {
     memory.clear();
-    const pc = await Store.open(dir, vault);
+    const pc = await Store.open(dir);
     return new World(pc, new Host(pc));
   }
 
   async restartPc(): Promise<void> {
-    this.pc = await Store.open(this.pc.dir, vault);
+    this.pc = await Store.open(this.pc.dir);
     this.host = new Host(this.pc);
   }
 

@@ -32,9 +32,9 @@ jobs:
         shell: pwsh
         working-directory: desktop
         run: |
-          Start-Process (Get-Item installer/Iron-Forge-Setup-*.exe).FullName -ArgumentList '/S' -Wait
-          $exe = "$env:LOCALAPPDATA\Programs\iron-forge-desktop\Iron Forge.exe"
-          Get-Item $exe, "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Iron Forge.lnk"
+          Start-Process (Get-Item installer/Smick-Setup-*.exe).FullName -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\smick\Smick.exe"
+          Get-Item $exe, "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Smick.lnk"
           node test/window.mjs $exe shots
           if ($LASTEXITCODE) { exit 1 }
           # The whole screen, to see the window's own frame and buttons.

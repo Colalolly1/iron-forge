@@ -22,7 +22,7 @@ const WORKOUTS = Array.from({ length: 60 }, (_, i) => {
   return { id: `w${i}`, name, startTime: t.toISOString(), endTime: t.toISOString(), duration: 55, totalVolume: 0, totalSets: 0,
     exercises: lifts.map(([exercise, from, step], order) => ({ id: `w${i}-${order}`, exerciseId: exercise.id, exercise, order, sets: [0, 1, 2].map(s => ({ id: `${s}`, setNumber: s + 1, weight: from + Math.round(step * i / 3) * 2.5, reps: 8 - s, completed: true })) })) };
 }).reverse();
-writeFileSync(path.join(data, 'iron-forge.json'), JSON.stringify({ WORKOUTS, TEMPLATES: [], MEASUREMENTS: [{ id: 'm', date: new Date().toISOString(), weight: 80 }], PROFILE: { weightUnit: 'kg', weeklyGoal: 3, startOfWeek: 1 }, PLAN: {}, PC: { epoch: 'test', version: 1, changedAt: {} } }));
+writeFileSync(path.join(data, 'smick.json'), JSON.stringify({ WORKOUTS, TEMPLATES: [], MEASUREMENTS: [{ id: 'm', date: new Date().toISOString(), weight: 80 }], PROFILE: { weightUnit: 'kg', weeklyGoal: 3, startOfWeek: 1 }, PLAN: {}, PC: { epoch: 'test', version: 1, changedAt: {} } }));
 
 const port = 9000 + Math.floor(Math.random() * 900);
 const app = spawn(program, [...args, `--remote-debugging-port=${port}`], { env: { ...process.env, IRON_FORGE_DIR: data, IRON_FORGE_PORT: '47999' }, stdio: 'ignore' });

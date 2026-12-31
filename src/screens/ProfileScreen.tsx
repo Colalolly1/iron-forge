@@ -110,7 +110,7 @@ export function ProfileScreen({ navigation }: any) {
       {
         text: 'Exercises',
         onPress: () =>
-          Alert.alert('Strong → GymApp', describeMapping(plan), [
+          Alert.alert('Strong → Smick', describeMapping(plan), [
             { text: 'Back', onPress: () => confirmStrongImport(plan) },
           ]),
       },
@@ -476,7 +476,7 @@ export function ProfileScreen({ navigation }: any) {
                   return;
                 }
                 const csv = exportMeasurementsCSV(measurements, profile.weightUnit, profile.measurementUnit);
-                saveOrShare('Body measurements', csv, 'gymapp-measurements.csv', CSV);
+                saveOrShare('Body measurements', csv, 'smick-measurements.csv', CSV);
               } catch (e: any) {
                 Alert.alert('Export Failed', e.message || 'Could not export measurements.');
               }
@@ -493,7 +493,7 @@ export function ProfileScreen({ navigation }: any) {
               try {
                 const json = await exportTemplatesJSON();
                 const date = new Date().toISOString().slice(0, 10);
-                saveOrShare('Templates and exercises', json, `gymapp-templates-${date}.json`, JSON_FILE);
+                saveOrShare('Templates and exercises', json, `smick-templates-${date}.json`, JSON_FILE);
               } catch (e: any) {
                 Alert.alert('Export Failed', e.message || 'Could not export templates.');
               }
@@ -558,7 +558,7 @@ export function ProfileScreen({ navigation }: any) {
               try {
                 const json = await exportAllData();
                 const date = new Date().toISOString().slice(0, 10);
-                saveOrShare('Backup of everything', json, `gymapp-backup-${date}.json`, JSON_FILE);
+                saveOrShare('Backup of everything', json, `smick-backup-${date}.json`, JSON_FILE);
               } catch (e: any) {
                 Alert.alert('Backup Failed', e.message || 'Could not export data.');
               }

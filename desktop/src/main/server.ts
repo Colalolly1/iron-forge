@@ -56,8 +56,8 @@ export class SyncServer {
       server.once('error', (e: NodeJS.ErrnoException) => {
         this.server = null;
         this.trouble = e.code === 'EADDRINUSE'
-          ? 'Another program on this PC is using the connection Iron Forge needs. Close it, then open Iron Forge again.'
-          : `Iron Forge couldn't open its connection for the phone (${e.code ?? e.message}).`;
+          ? 'Another program on this PC is using the connection Smick needs. Close it, then open Smick again.'
+          : `Smick couldn't open its connection for the phone (${e.code ?? e.message}).`;
         done();
       });
       server.listen(this.port, '0.0.0.0', () => { this.trouble = null; done(); });

@@ -23,7 +23,7 @@ function Act({ title, onPress, strong, disabled }: { title: string; onPress: () 
   );
 }
 
-/** Links this phone with Iron Forge on a PC, and shows how the two are getting on. */
+/** Links this phone with Smick on a PC, and shows how the two are getting on. */
 export function LinkPcScreen({ navigation }: any) {
   const sync = useSync();
   const [code, setCode] = useState('');
@@ -89,7 +89,7 @@ export function LinkPcScreen({ navigation }: any) {
           <>
             {relink && <Text style={styles.text}>{sync.trouble!.text}</Text>}
             <Text style={styles.text}>1. Put this phone on the same Wi-Fi as your PC.</Text>
-            <Text style={styles.text}>2. In Iron Forge on your PC, open Link phone.</Text>
+            <Text style={styles.text}>2. In Smick on your PC, open Link phone.</Text>
             <Text style={styles.text}>3. Type the code it shows. You only do this once.</Text>
             <TextInput
               value={code}

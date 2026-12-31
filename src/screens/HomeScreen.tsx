@@ -167,7 +167,7 @@ export function HomeScreen({ navigation }: any) {
       >
         {/* Header: the app's name, and the two places that are not tabs. */}
         <View style={styles.header}>
-          <Text style={styles.greeting}>Iron Forge</Text>
+          <Text style={styles.greeting}>Smick</Text>
           <View style={styles.headerWords}>
             <Pressable onPress={() => navigation.navigate('Exercises')} hitSlop={8}>
               <Text style={styles.word}>Exercises</Text>
