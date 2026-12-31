@@ -18,6 +18,7 @@ The app shows up on the phone as **GymApp** (that is its display name in `app.js
 - **History and detail**: newest workout first, with the start time on every row. Open any workout for the full breakdown.
 - **Stats**: how much stronger you are overall, over a month, three months or since you started, with a line over time. Under it each body part, and every exercise (estimated one-rep max; assisted lifts go by how little help you used), plus the next thing to beat, sessions this week and new bests. Body measurements appear next to the strength they belong to once there are two to compare. Personal records are detected and can be rebuilt from history.
 - **Tools**: a 1RM calculator (Epley, Brzycki, Lombardi and O'Connor, averaged) and a plate calculator for lbs or kg bars.
+- **How to do each exercise**: open any built-in exercise from the Exercises list and a figure moves through it, with arrows for where to go next, each step in plain words, and a short list of what to get right. The muscles it works are striped. Pause it, hold any step, or turn it to see it from another side. It steps like a flip book because smooth film smears on e-ink.
 - **Exercise library**: about 550 built-in exercises, plus your own custom ones. Notes per exercise, a separate note that shows only the next time you do it, and a history view per exercise.
 - **Import and export, no lock-in**:
   - Import a workout CSV from the Strong app. Exercises are matched by exact name or a checked list of Strong's names, and any others are added as custom exercises. Before anything is saved it shows what will be added and where each exercise goes. Workouts already in your log are left out, and the import can be undone.
@@ -59,7 +60,7 @@ npx eas-cli build --platform android --profile preview
 
 ## How it's built
 
-React Native 0.83 and React 19 on Expo SDK 55, written in TypeScript. React Navigation provides the four tabs (Home, History, Stats, Profile) and the stack on top. Data lives in AsyncStorage. Charts are drawn with `react-native-svg`. Dates use `date-fns`. The rest-timer bell uses `expo-av` and `expo-notifications`.
+React Native 0.83 and React 19 on Expo SDK 55, written in TypeScript. React Navigation provides the four tabs (Home, History, Stats, Profile) and the stack on top. Data lives in AsyncStorage. Charts and the exercise figures are drawn with `react-native-svg`; the figures are worked out on the phone from poses, so there are no image or video files. Dates use `date-fns`. The rest-timer bell uses `expo-av` and `expo-notifications`.
 
 | Folder | What is in it |
 |---|---|
@@ -67,6 +68,7 @@ React Native 0.83 and React 19 on Expo SDK 55, written in TypeScript. React Navi
 | `src/components/` | Number pad, set rows, exercise cards, rest timer bar, week strip, pickers |
 | `src/context/` | Workout state, the rest timer and notification scheduling |
 | `src/data/` | Built-in exercise library and starter templates |
+| `src/figure/` | The moving figure: the body, the equipment, the drawing, and how each exercise is done (`moves/`) |
 | `src/utils/` | Storage, planning logic, body-part targets, CSV and JSON import and export |
 | `src/theme/` | Colours, spacing and type sizes |
 | `assets/` | Icons, splash image and the bell sound |

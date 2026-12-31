@@ -152,7 +152,7 @@ export function ExercisesScreen({ navigation }: any) {
             )}
             <Text style={styles.title}>Exercises</Text>
           </View>
-          <Text style={styles.hint}>Long press to edit</Text>
+          <Text style={styles.hint}>Tap to see how it's done, long press to edit</Text>
         </View>
         <Pressable
           onPress={() => {
@@ -291,6 +291,7 @@ export function ExercisesScreen({ navigation }: any) {
             onPress={() => navigation.navigate('ExerciseHistory', {
               exerciseId: item.id,
               exerciseName: item.name,
+              howTo: true,
             })}
             onLongPress={() => handleLongPress(item)}
             style={({ pressed }) => [
