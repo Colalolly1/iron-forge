@@ -206,7 +206,7 @@ test('too big a log for the phone is refused whole', async () => {
 
 test('linking: a wrong code is refused, guesses run out, and nothing secret is sent', async () => {
   const w = await World.make();
-  await assert.rejects(linkTo(w.post, { ...w.host.hello(), address: '' }, '123456', 'P'), /Open Link phone/);
+  await assert.rejects(linkTo(w.post, { ...w.host.hello(), address: '' }, '123456', 'P'), /choose Show the code/);
   let { code } = w.host.openLinking();
   const wrong = (c: string) => String((Number(c) + 1) % 1000000).padStart(6, '0');
   for (let i = 0; i < 5; i++) await assert.rejects(linkTo(w.post, { ...w.host.hello(), address: '' }, wrong(code), 'P'), WrongCode);
@@ -214,7 +214,7 @@ test('linking: a wrong code is refused, guesses run out, and nothing secret is s
   let shut = false;
   for (let i = 0; i < 16 && !shut; i++) {
     const now = w.host.currentCode();
-    await linkTo(w.post, { ...w.host.hello(), address: '' }, now ? wrong(now.code) : '000000', 'P').catch(e => { shut = /Open Link phone/.test(e.message); });
+    await linkTo(w.post, { ...w.host.hello(), address: '' }, now ? wrong(now.code) : '000000', 'P').catch(e => { shut = /choose Show the code/.test(e.message); });
   }
   assert.ok(shut, 'and linking shuts after twenty');
   assert.equal(w.pc.phones().length, 0);

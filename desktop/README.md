@@ -6,7 +6,7 @@ Everything in the phone app, on a bigger screen: how much stronger you are, whic
 
 1. **Install it.** Run `Smick-Setup-….exe`. Windows will probably say it doesn't recognise the publisher, because the installer isn't signed: choose **More info**, then **Run anyway**.
 2. **Update the phone app** to 1.3.0 or later. Install it over the one you have. Don't uninstall the old one: that deletes your workouts.
-3. **Link them, once.** On the PC choose **Link phone**. If Windows asks about the network, choose **Allow**. On the phone open **Profile**, scroll down to **Link to your PC** and type the code.
+3. **Link them, once.** On the PC choose **Link phone**, or **Settings**, then **Show the code**. If Windows asks about the network, choose **Allow**. On the phone open **Profile**, scroll down to **Link to your PC** and type the code.
 
 From then on they sync by themselves whenever both are on the same Wi-Fi: when you finish a workout, when something changes, when the phone app opens, and now and then in the background. The PC app starts with Windows and keeps going with its window closed; there's a switch for that in Settings.
 

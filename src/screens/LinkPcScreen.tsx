@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Ink } from '../components/Charts';
@@ -35,6 +35,8 @@ export function LinkPcScreen({ navigation }: any) {
   const relink = sync.trouble?.kind === 'unlinked';
 
   const link = async () => {
+    // The keyboard would hide what happens next.
+    Keyboard.dismiss();
     setBusy(true);
     setSaid(null);
     try {
@@ -89,7 +91,7 @@ export function LinkPcScreen({ navigation }: any) {
           <>
             {relink && <Text style={styles.text}>{sync.trouble!.text}</Text>}
             <Text style={styles.text}>1. Put this phone on the same Wi-Fi as your PC.</Text>
-            <Text style={styles.text}>2. In Smick on your PC, open Link phone.</Text>
+            <Text style={styles.text}>2. In Smick on your PC, open Settings and choose Show the code.</Text>
             <Text style={styles.text}>3. Type the code it shows. You only do this once.</Text>
             <TextInput
               value={code}

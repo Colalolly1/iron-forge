@@ -98,18 +98,26 @@ async function myStreet(): Promise<string | null> {
   }
 }
 
-/** Knocks on every address on this Wi-Fi for a PC with Smick open. */
-async function look(where: string, want?: string): Promise<FoundPc[]> {
+/**
+ * Knocks on every address on this Wi-Fi for a PC with Smick open. A slow phone can take longer to
+ * hear an answer than the quick round allows, so a patient one goes round again more slowly.
+ */
+async function look(where: string, want?: string, patient = false): Promise<FoundPc[]> {
+  const found = await knock(where, 48, 1500, want);
+  return found.length > 0 || !patient ? found : knock(where, 20, 4000, want);
+}
+
+async function knock(where: string, atOnce: number, wait: number, want?: string): Promise<FoundPc[]> {
   const doors = Array.from({ length: 254 }, (_, i) => `${where}.${i + 1}`);
   const found: FoundPc[] = [];
   const walk = async () => {
     for (let door = doors.shift(); door; door = doors.shift()) {
-      const pc = await hello(door);
+      const pc = await hello(door, wait);
       if (pc) found.push(pc);
       if (want ? pc?.id === want : false) doors.length = 0;
     }
   };
-  await Promise.all(Array.from({ length: 48 }, walk));
+  await Promise.all(Array.from({ length: atOnce }, walk));
   return want ? found.filter(p => p.id === want) : found;
 }
 
@@ -144,12 +152,12 @@ async function findLinked(link: Link, asked: boolean): Promise<Link> {
   const here = await myStreet();
   // On another Wi-Fi nobody is asked anything, unless the button was pressed.
   if (!asked && here !== street(link.address)) throw new Unreachable('Waiting for your home Wi-Fi.');
-  if ((await hello(link.address, 2500))?.id === link.pcId) return link;
+  if ((await hello(link.address, 6000))?.id === link.pcId) return link;
   if (!here) throw new Unreachable('Connect this phone to the same Wi-Fi as your PC.');
   // A whole look round takes a few seconds, so it isn't done over and over while the PC is off.
   if (!asked && Date.now() - lastLook < 10 * 60 * 1000) throw new Unreachable("Can't reach your PC. Is it on, with Smick open?");
   lastLook = Date.now();
-  const [pc] = await look(here, link.pcId);
+  const [pc] = await look(here, link.pcId, asked);
   if (!pc) throw new Unreachable("Can't reach your PC. Is it on, with Smick open?");
   const moved = { ...link, address: pc.address, pcName: pc.name };
   await saveLink(moved);
@@ -216,12 +224,12 @@ const phoneName = () => {
 export async function linkWithCode(code: string, address?: string): Promise<string> {
   let pcs: FoundPc[];
   if (address) {
-    const pc = await hello(address, 4000);
+    const pc = await hello(address, 8000);
     pcs = pc ? [pc] : [];
   } else {
     const here = await myStreet();
     if (!here) throw new Error('Connect this phone to the same Wi-Fi as your PC, then try again.');
-    pcs = await look(here);
+    pcs = await look(here, undefined, true);
   }
   if (pcs.length === 0) {
     throw new Error("Couldn't find your PC. Check that Smick is open on it, that both are on the same Wi-Fi, and that Windows was allowed to let it through.");
