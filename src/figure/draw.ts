@@ -18,6 +18,8 @@ export interface Stroke {
   width: number;
   dash?: string;
   butt?: boolean;
+  /** On the stripes of a muscle: which one, how strongly, and its whole outline. For a colour screen, which can fill it instead. */
+  muscle?: { zone: Zone; strong: boolean; area: string };
 }
 
 /** Muscles that can be striped. */
@@ -109,7 +111,7 @@ function stripes(pts: V2[], gap: number, slant: number): string {
  * degrees either side of the way it faces. Only the part turned to the eye.
  */
 function patch(
-  e: Eye, a: V3, b: V3, ra: number, rb: number, face: V3, half: number, t0: number, t1: number, strong: boolean,
+  e: Eye, a: V3, b: V3, ra: number, rb: number, face: V3, half: number, t0: number, t1: number, strong: boolean, zone: Zone,
 ): Stroke[] {
   const axis = unit(sub(b, a));
   const f = square(face, axis, [1, 0, 0]);
@@ -136,7 +138,7 @@ function patch(
   if (h.length < 3) return [];
   const d = stripes(h, strong ? 3 : 3.6, -40);
   if (!d) return [];
-  return [{ d, fill: 'none', line: 'paper', width: strong ? 1.5 : 0.6, butt: true }];
+  return [{ d, fill: 'none', line: 'paper', width: strong ? 1.5 : 0.6, butt: true, muscle: { zone, strong, area: path(h) } }];
 }
 
 // ─── The body ───────────────────────────────────────────────────────────────
@@ -166,7 +168,7 @@ function limbGroup(e: Eye, c: Chain, leg: boolean, mark: Mark, side: V3, head: V
   const lowMarks: Stroke[] = [];
   const put = (list: Stroke[], zone: Zone, from: V3, to: V3, ra: number, rb: number, face: V3, half: number, t0: number, t1: number) => {
     const m = mark(zone);
-    if (m) list.push(...patch(e, from, to, ra, rb, face, half, t0, t1, m === 2));
+    if (m) list.push(...patch(e, from, to, ra, rb, face, half, t0, t1, m === 2, zone));
   };
   if (leg) {
     const inner = square(mul(side, -1), along, [0, 0, 1]);
@@ -248,7 +250,7 @@ function trunkGroups(e: Eye, b: Body, mark: Mark): Group[] {
   const marks: Stroke[] = [];
   const put = (zone: Zone, from: V3, to: V3, ra: number, rb: number, face: V3, half: number, t0 = 0, t1 = 1) => {
     const m = mark(zone);
-    if (m) marks.push(...patch(e, from, to, ra, rb, face, half, t0, t1, m === 2));
+    if (m) marks.push(...patch(e, from, to, ra, rb, face, half, t0, t1, m === 2, zone));
   };
   const s = (c: V3, r: V3, out: number) => at(c, [r, out]);
   const tb = mul(tf, -1);

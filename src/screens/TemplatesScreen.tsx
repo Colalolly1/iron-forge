@@ -30,6 +30,7 @@ import {
   getMuscleGroupColor,
 } from '../utils/helpers';
 import { WorkoutTemplate, WorkoutExercise } from '../types';
+import { useSynced } from '../sync/phone';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 
 export function TemplatesScreen({ navigation }: any) {
@@ -53,6 +54,7 @@ export function TemplatesScreen({ navigation }: any) {
     const unsub = navigation?.addListener?.('focus', loadData);
     return unsub;
   }, [loadData, navigation]);
+  useSynced(loadData);
 
   const handleStartFromTemplate = (template: WorkoutTemplate) => {
     const exercises = exercisesFromTemplate(template);

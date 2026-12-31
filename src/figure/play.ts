@@ -134,8 +134,11 @@ function startsAgain(m: Move): boolean {
   return down && gone.every(g => len(g) > 12 && len(sub(g, gone[0])) < 18);
 }
 
-/** One rep. */
-export function reelOf(m: Move, marks: { main: Zone[]; also: Zone[] }, turn = 0): Reel {
+/** One rep. `passing` is how many pictures there are on the way from one step to the next: one for e-ink, many for a screen that can show smooth movement. */
+export function reelOf(m: Move, marks: { main: Zone[]; also: Zone[] }, turn = 0, passing = 1): Reel {
+  const way = Array.from({ length: passing }, (_, k) => (k + 1) / (passing + 1));
+  // There and back pass through the same places, so each is only drawn once.
+  const spot = (n: number) => Math.round(n * 1e6) / 1e6;
   const view = viewOf(m, turn);
   const last = m.steps.length - 1;
   const rep = m.rep ?? 0;
@@ -143,15 +146,15 @@ export function reelOf(m: Move, marks: { main: Zone[]; also: Zone[] }, turn = 0)
   const order: { phase: number; step: number; key: boolean }[] = [];
   for (let i = 0; i <= last; i++) {
     order.push({ phase: i, step: i, key: true });
-    if (i < last) order.push({ phase: i + 0.5, step: i + 1, key: false });
+    if (i < last) way.forEach(t => order.push({ phase: spot(i + t), step: i + 1, key: false }));
   }
   const again = last > 0 && (m.loop === 'again' || (m.loop === 'round' && startsAgain(m)));
   if (last > 0 && (again || m.loop === 'round')) {
-    if (!again) order.push({ phase: last + 0.5, step: rep, key: false });
+    if (!again) way.forEach(t => order.push({ phase: spot(last + t), step: rep, key: false }));
   } else {
     // Back the way it came.
     for (let i = last; i > rep; i--) {
-      order.push({ phase: i - 0.5, step: i - 1, key: false });
+      way.forEach(t => order.push({ phase: spot(i - t), step: i - 1, key: false }));
       if (i > rep + 1) order.push({ phase: i - 1, step: i - 1, key: true });
     }
   }
@@ -196,5 +199,5 @@ export function reelOf(m: Move, marks: { main: Zone[]; also: Zone[] }, turn = 0)
       },
     };
   });
-  return { pictures, box, restart: rep * 2 };
+  return { pictures, box, restart: rep * (passing + 1) };
 }

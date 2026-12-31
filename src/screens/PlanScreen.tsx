@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useSynced } from '../sync/phone';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 import { getProfile, getTemplates, getWorkouts, getPlanOverrides } from '../utils/storage';
 import { planDay, backToWeekly } from '../utils/planActions';
@@ -26,6 +27,7 @@ export function PlanScreen({ navigation }: any) {
     setTemplates(t); setWorkouts(w); setOverrides(o); setStartOfWeek(p.startOfWeek === 1 ? 1 : 0);
   }, []);
   useEffect(() => { load(); }, [load]);
+  useSynced(load);
 
   const today = new Date();
   const cells = monthGrid(cursor.getFullYear(), cursor.getMonth(), startOfWeek);

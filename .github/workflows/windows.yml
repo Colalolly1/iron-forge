@@ -1,0 +1,54 @@
+# Builds the Windows app on real Windows, installs it, opens every page and takes pictures.
+name: Windows app
+on:
+  workflow_dispatch:
+  push:
+    paths: ['desktop/**', 'src/**', '.github/workflows/windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: npm ci --ignore-scripts
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run check
+        working-directory: desktop
+      - run: npm run build
+        working-directory: desktop
+      - run: npm test
+        working-directory: desktop
+      - run: npm run installer
+        working-directory: desktop
+      - name: Install it and open every page
+        shell: pwsh
+        working-directory: desktop
+        run: |
+          Start-Process (Get-Item installer/Iron-Forge-Setup-*.exe).FullName -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\iron-forge-desktop\Iron Forge.exe"
+          Get-Item $exe, "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Iron Forge.lnk"
+          node test/window.mjs $exe shots
+          if ($LASTEXITCODE) { exit 1 }
+          # The whole screen, to see the window's own frame and buttons.
+          $p = Start-Process $exe -PassThru
+          Start-Sleep 8
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size)
+          $i.Save("$PWD\shots\screen.png")
+          $p.CloseMainWindow() | Out-Null
+          if (-not $p.WaitForExit(8000)) { throw 'It did not close.' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: desktop/shots, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        with: { name: installer, path: desktop/installer/*.exe, retention-days: 7 }

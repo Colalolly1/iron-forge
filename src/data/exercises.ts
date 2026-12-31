@@ -617,9 +617,12 @@ export const EXERCISE_MAP = new Map(EXERCISES.map(e => [e.id, e]));
 
 // Call this after loading custom exercises to merge them in
 export function registerCustomExercises(custom: Exercise[]) {
-  // Remove old custom entries
-  for (const [id, ex] of EXERCISE_MAP) {
-    if (ex.isCustom) EXERCISE_MAP.delete(id);
+  // Remove old custom entries; one that only renamed a built-in exercise gives way to it again
+  for (const [id, ex] of [...EXERCISE_MAP]) {
+    if (!ex.isCustom) continue;
+    const builtIn = EXERCISES.find(e => e.id === id);
+    if (builtIn) EXERCISE_MAP.set(id, builtIn);
+    else EXERCISE_MAP.delete(id);
   }
   // Add new custom entries
   for (const ex of custom) {

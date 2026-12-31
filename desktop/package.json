@@ -1,0 +1,89 @@
+{
+  "name": "iron-forge-desktop",
+  "productName": "Iron Forge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Your workouts on your PC, in step with your phone.",
+  "author": "Iron Forge",
+  "license": "MIT",
+  "main": "out/main.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "check": "tsc --noEmit -p .",
+    "test": "node test/run.mjs",
+    "installer": "node build.mjs && electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "@fontsource-variable/archivo": "^6.0.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.2",
+    "@noble/hashes": "^2.5.1",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.98.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "5.9",
+    "zod": "^4.6.7"
+  },
+  "build": {
+    "appId": "com.ironforge.desktop",
+    "productName": "Iron Forge",
+    "copyright": "MIT licensed",
+    "directories": {
+      "output": "installer",
+      "buildResources": "assets"
+    },
+    "files": [
+      "out/**/*",
+      "!out/iron-forge.mcpb",
+      "assets/icon.png",
+      "assets/icon.ico",
+      "assets/tray.png",
+      "package.json",
+      "!node_modules"
+    ],
+    "extraResources": [
+      {
+        "from": "out/iron-forge.mcpb",
+        "to": "iron-forge.mcpb"
+      }
+    ],
+    "electronLanguages": [
+      "en-GB",
+      "en-US"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Iron-Forge-Setup-${version}.exe"
+    },
+    "publish": null,
+    "toolsets": {
+      "wine": "1.0.1"
+    }
+  }
+}

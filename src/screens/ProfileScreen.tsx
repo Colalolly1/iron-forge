@@ -35,6 +35,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as Notifications from 'expo-notifications';
 import { generateId } from '../utils/helpers';
 import { UserProfile, BodyMeasurement } from '../types';
+import { useSync, useSynced } from '../sync/phone';
+import { getRelativeTime } from '../utils/helpers';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 
 export function ProfileScreen({ navigation }: any) {
@@ -48,6 +50,8 @@ export function ProfileScreen({ navigation }: any) {
   useEffect(() => {
     loadData();
   }, []);
+  useSynced(() => loadData());
+  const sync = useSync();
 
   // Once notifications have been refused Android never asks again, and the rest
   // timer goes quiet outside the app with no sign why. Checked again on return
@@ -532,6 +536,19 @@ export function ProfileScreen({ navigation }: any) {
           </Pressable>
         </Card>
 
+        <Card style={styles.section}>
+          <Text style={styles.sectionTitle}>PC</Text>
+          <Pressable onPress={() => navigation.navigate('LinkPc')} style={[styles.toolRow, { borderTopWidth: 0 }]}>
+            <Ionicons name="desktop-outline" size={22} color={Colors.text} />
+            <Text style={styles.toolText}>
+              {!sync.link ? 'Link to your PC'
+                : sync.held || sync.trouble?.kind === 'unlinked' || sync.trouble?.kind === 'error' ? `${sync.link.pcName} needs a look`
+                : `${sync.link.pcName}, synced ${sync.lastSync ? getRelativeTime(new Date(sync.lastSync).toISOString()) : 'not yet'}`}
+            </Text>
+            <Ionicons name="chevron-forward" size={20} color={Colors.textTertiary} />
+          </Pressable>
+        </Card>
+
         {/* Data Tools */}
         <Card style={styles.section}>
           <Text style={styles.sectionTitle}>Backup</Text>
@@ -615,8 +632,9 @@ export function ProfileScreen({ navigation }: any) {
           <Pressable
             onPress={() => {
               const doDelete = async () => {
+                const wasLinked = !!sync.link;
                 await clearAllData();
-                Alert.alert('Data Cleared', 'All workout data has been erased.');
+                Alert.alert('Data Cleared', wasLinked ? 'All workout data has been erased from this phone. Your PC keeps its copy and is no longer linked.' : 'All workout data has been erased.');
                 loadData();
               };
               if (Platform.OS === 'web') {

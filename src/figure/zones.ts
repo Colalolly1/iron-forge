@@ -11,7 +11,7 @@ const ZONES: Partial<Record<MuscleGroup, Zone[]>> = {
   cardio: [],
 };
 
-const zonesOf = (m: MuscleGroup): Zone[] => ZONES[m] ?? [m as Zone];
+export const zonesOf = (m: MuscleGroup): Zone[] => ZONES[m] ?? [m as Zone];
 
 export function zonesFor(e: Pick<Exercise, 'primaryMuscle' | 'secondaryMuscles'>, m?: Pick<Move, 'works'>): { main: Zone[]; also: Zone[] } {
   const main = m?.works ? [m.works.zone] : zonesOf(e.primaryMuscle);

@@ -10,6 +10,7 @@ import {
   StatsRange, STATS_RANGES, strengthReport, TAPE, tapeChange, targetGap, targetText,
 } from '../utils/strength';
 import { BodyMeasurement, UserProfile, Workout } from '../types';
+import { useSynced } from '../sync/phone';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 
 // One page, one answer: how much stronger. Under it the line it came by, the
@@ -83,6 +84,7 @@ export function StatsScreen({ navigation }: any) {
     loadData();
     return navigation?.addListener?.('focus', loadData);
   }, [loadData, navigation]);
+  useSynced(loadData);
 
   const unit = profile?.weightUnit ?? 'lbs';
   const tapeUnit = profile?.measurementUnit ?? 'in';

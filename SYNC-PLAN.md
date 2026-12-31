@@ -1,6 +1,6 @@
 # Iron Forge sync: your own account on your own Mac
 
-Status: plan, waiting for your yes. Nothing is built yet.
+Status: replaced. What was built is a Windows app that links straight to the phone over home Wi-Fi, with no account or server. See [desktop/README.md](desktop/README.md). This older plan for a Mac is kept for reference.
 
 ## What you get
 

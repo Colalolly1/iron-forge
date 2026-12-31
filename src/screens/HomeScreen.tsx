@@ -31,6 +31,7 @@ import {
 } from '../utils/helpers';
 import { Workout, UserProfile, WorkoutStats, MuscleGroup, PersonalRecord, WorkoutTemplate } from '../types';
 import { EXERCISE_MAP } from '../data/exercises';
+import { useSynced } from '../sync/phone';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 
 export function HomeScreen({ navigation }: any) {
@@ -140,6 +141,7 @@ export function HomeScreen({ navigation }: any) {
     const unsub = navigation?.addListener?.('focus', loadData);
     return unsub;
   }, [loadData, navigation]);
+  useSynced(loadData);
 
   const onRefresh = async () => {
     setRefreshing(true);

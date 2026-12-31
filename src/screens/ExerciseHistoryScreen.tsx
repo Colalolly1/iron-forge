@@ -11,6 +11,7 @@ import {
 import { gainText, liftGain, nextTarget, spanText, StatsRange, STATS_RANGES, targetGap, targetText } from '../utils/strength';
 import { E1RM_REP_CAP } from '../utils/helpers';
 import { Workout } from '../types';
+import { useSynced } from '../sync/phone';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 
 /** How many sessions the list shows before "Show all". */
@@ -57,6 +58,7 @@ export function ExerciseHistoryScreen({ navigation, route }: any) {
     load();
     return navigation?.addListener?.('focus', load);
   }, [load, navigation]);
+  useSynced(load);
 
   const lift: Lift | null = useMemo(() => {
     if (!workouts) return null;

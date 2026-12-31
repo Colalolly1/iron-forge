@@ -29,6 +29,7 @@ The app shows up on the phone as **GymApp** (that is its display name in `app.js
   - Back up all data to a single JSON file and restore from it.
 - **Body measurements**: weight, body fat, chest, waist and bicep, tracked over time.
 - **Safe saves**: if stored data cannot be parsed, the app stops with an error rather than writing over what it could not read.
+- **On your PC too**: a Windows app shows all of it as a dashboard, in full colour. Link the phone once with a code and the two keep in step over your home Wi-Fi, both ways, with no account and nothing sent to a company. It can also let Claude read your training, if you add that. See [desktop](desktop/README.md).
 - **Dark UI**: the app is dark by default, with calmer screens and clear contrast.
 
 ## Install

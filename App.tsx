@@ -25,6 +25,8 @@ import { EditTemplateScreen } from './src/screens/EditTemplateScreen';
 import { ExerciseHistoryScreen } from './src/screens/ExerciseHistoryScreen';
 import { HowToScreen } from './src/screens/HowToScreen';
 import { ExportScreen } from './src/screens/ExportScreen';
+import { LinkPcScreen } from './src/screens/LinkPcScreen';
+import { startSync } from './src/sync/phone';
 import { Colors } from './src/theme/colors';
 
 const Tab = createBottomTabNavigator();
@@ -106,6 +108,7 @@ export default function App() {
       if (custom.length > 0) registerCustomExercises(custom);
     });
   }, []);
+  useEffect(() => startSync(), []);
 
   return (
     <SafeAreaProvider>
@@ -147,6 +150,7 @@ export default function App() {
             <Stack.Screen name="ExerciseHistory" component={ExerciseHistoryScreen} />
             <Stack.Screen name="HowTo" component={HowToScreen} />
             <Stack.Screen name="Export" component={ExportScreen} />
+            <Stack.Screen name="LinkPc" component={LinkPcScreen} />
           </Stack.Navigator>
         </NavigationContainer>
       </WorkoutProvider>

@@ -19,6 +19,7 @@ import {
   getWorkoutMuscleGroups,
 } from '../utils/helpers';
 import { Workout, UserProfile } from '../types';
+import { useSynced } from '../sync/phone';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -108,6 +109,7 @@ export function HistoryScreen({ navigation }: any) {
     const unsub = navigation?.addListener?.('focus', loadData);
     return unsub;
   }, [loadData, navigation]);
+  useSynced(loadData);
 
   const unit = profile?.weightUnit ?? 'lbs';
 

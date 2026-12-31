@@ -48,3 +48,10 @@ yarn-error.*
 
 # Local Claude memory, not project code
 .claude/projects/
+
+# The Windows app: what's built from it
+/desktop/node_modules/
+/desktop/out/
+/desktop/installer/
+/desktop/shots/
+*.mcpb
