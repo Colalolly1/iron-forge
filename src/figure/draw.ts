@@ -173,6 +173,8 @@ function limbGroup(e: Eye, c: Chain, leg: boolean, mark: Mark, side: V3, head: V
     put(upMarks, 'quads', a, b, 9.2, 6.4, c.face, 96, 0.14, 0.9);
     put(upMarks, 'hamstrings', a, b, 8.8, 6.2, back, 92, 0.22, 0.92);
     put(upMarks, 'glutes', at(a, [along, -8]), at(a, [along, 12]), 9, 8.8, unit(add(back, mul(side, 0.35))), 78, 0, 1);
+    // On the trunk too: the thigh is painted over the side of the hip.
+    put(upMarks, 'abductors', at(a, [along, -8]), at(a, [along, 11]), 9, 8.7, square(side, along, [0, 0, 1]), 58, 0, 1);
     put(upMarks, 'adductors', a, b, 9, 6, inner, 52, 0.06, 0.62);
     put(lowMarks, 'shins', b, c.c, 6, 3.6, mul(shinBack, -1), 92, 0.08, 0.72);
     put(lowMarks, 'calves', b, c.c, 7.6, 3.6, shinBack, 98, 0.06, 0.6);

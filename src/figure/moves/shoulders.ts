@@ -972,7 +972,7 @@ const RAISES: Record<string, Move> = {
     ],
     kit: (b, phase) => [...bench({ from: 14, to: -74 }).map(s => ({ ...s, bias: -30 })), ...bells(b, turning([Z, X, Z], phase), 5.5)],
     cue: 'Your arms stay level with the floor the whole way, as if sliding round the top of a table.',
-    tips: ['Shoulder pinching? Make the circle smaller', 'Do not let the weights drop below the bench', 'You should feel it in your shoulders and across your chest'],
+    tips: ['Shoulder pinching? Make the circle smaller', 'Do not let the weights drop below the bench', 'You should feel it across your chest and the front of your shoulders'],
     breathe: 'Breathe in as you sweep out and past your head, out as you come back.',
   },
   'db-front-raise': {

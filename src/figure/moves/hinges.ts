@@ -1087,7 +1087,7 @@ export const HINGES: Record<string, Move> = {
     };
     return {
       'hip-abduction': {
-        view: [79, 15], arrows: ['knees'],
+        view: [62, 26], arrows: ['knees'],
         steps: seat(4, 34, [
           'Use the lever by the seat to bring the pads close together. Sit right back, pads on the outsides of your thighs, just above your knees.',
           'Push your knees apart as wide as you comfortably can. Hold for a second, then let them come back slowly.',

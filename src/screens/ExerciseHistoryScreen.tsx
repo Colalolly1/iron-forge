@@ -3,7 +3,7 @@ import { View, Text, ScrollView, StyleSheet, Pressable, useWindowDimensions } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Ink, Segmented, TrendChart } from '../components/Charts';
-import { EXERCISE_MAP } from '../data/exercises';
+import { EXERCISE_MAP, LIBRARY_MUSCLE } from '../data/exercises';
 import { getMeasurements, getProfile, getWorkouts } from '../utils/storage';
 import {
   buildLifts, Lift, LiftSession, LiftSet, liftSummary, longDate, periodFor, sessionValue, shortDate, weightSeries,
@@ -31,7 +31,8 @@ export function ExerciseHistoryScreen({ navigation, route }: any) {
   // Opened from Stats it starts on the stretch chosen there, so the numbers carry over.
   // Only the exercise list passes howTo: a workout and Stats show history alone.
   const { exerciseId, exerciseName, range: asked, howTo } = route.params;
-  const builtIn = EXERCISE_MAP.has(exerciseId) && !EXERCISE_MAP.get(exerciseId)!.isCustom;
+  // By the library, not isCustom: a built-in exercise you renamed is saved as one of your own.
+  const builtIn = LIBRARY_MUSCLE.has(exerciseId);
   const { width } = useWindowDimensions();
   const [workouts, setWorkouts] = useState<Workout[] | null>(null);
   const [unit, setUnit] = useState<'kg' | 'lbs'>('lbs');

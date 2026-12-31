@@ -130,13 +130,26 @@ const PART_HINTS: Record<'shoulders' | 'back', [RegExp, MuscleGroup][]> = {
 // they were still under Back follows them; one the user moved there doesn't.
 const WAS_BACK = new Set(['cable-face-pull', 'band-pull-apart']);
 
+// Built-in exercises the library once filed under the wrong muscle, and which.
+// A copy saved back then follows the correction; one the user moved doesn't.
+const WAS_FILED: Partial<Record<string, MuscleGroup>> = {
+  'around-the-world': 'side_delts',
+  'db-y-raise': 'rear_delts',
+  'kb-halo': 'full_body',
+  'band-lateral-walk': 'glutes',
+  'monster-walk': 'glutes',
+  'trap-bar-deadlift': 'lower_back',
+};
+
 function hinted(hints: [RegExp, MuscleGroup][], name: string): MuscleGroup | undefined {
   return hints.find(([re]) => re.test(name))?.[1];
 }
 
 /** The muscle an exercise trains, as precisely as the app knows it. */
 export function muscleOf(e: Exercise): MuscleGroup {
-  const m = e.primaryMuscle;
+  const saved = e.primaryMuscle;
+  // Asked of the exercise as it is now, so putting it back there by hand still counts.
+  const m = saved === WAS_FILED[e.id] ? EXERCISE_MAP.get(e.id)?.primaryMuscle ?? saved : saved;
   if (m === 'shoulders' || m === 'back') {
     const library = LIBRARY_MUSCLE.get(e.id);
     if (library) {
