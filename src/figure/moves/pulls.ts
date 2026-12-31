@@ -124,7 +124,7 @@ const PULL_UPS: Record<string, Move> = {
   'wide-grip-pull-up': pullUp({
     out: 44, elbow: [0, -1, 0.3], view: -62, high: 165,
     say: [
-      'Step onto a box to reach the bar. Hold it a forearm\'s length wider than each shoulder, palms facing away. Step off and hang, arms straight.',
+      'Step onto a box to reach the bar. Hold it a hand and a half wider than each shoulder, palms facing away. Step off and hang, arms straight.',
       'Pull your elbows down and in towards your sides until your chin is over the bar. Then lower slowly to straight arms.',
     ],
     cue: 'Think of pushing your elbows down to the floor, chest lifted to the bar. Step back onto the box to finish.',
@@ -180,7 +180,7 @@ const PULL_UPS: Record<string, Move> = {
     out: 27, view: 48,
     legs: { r: { upper: [9, -7], lower: [3, -6], toes: [78, 0] }, l: { upper: [2, 0], lower: [-50, -6], toes: [-20, 0] } },
     say: [
-      'Loop a long band over the bar and through itself. From a box, put one foot in it and hold the bar just wider than your shoulders, palms away.',
+      'Loop a long band over the bar and through itself. From a box, hold the bar just wider than your shoulders, palms away, then put one foot in the band.',
       'Hang with straight arms, then pull your elbows down to your ribs until your chin is over the bar, foot pressing the band. Lower slowly.',
     ],
     cue: 'Keep the leg in the band straight. A thicker band helps more; change to a thinner one as you get stronger.',
@@ -229,7 +229,7 @@ const PULL_UPS: Record<string, Move> = {
     kit: () => [...pullUpBar(200), step(36, 55, 40, 50)],
     arrows: ['chest'],
     cue: 'Only the way down counts here. When you start to drop instead of lower, stop.',
-    tips: ['Keep your chest up and your shoulders away from your ears', 'You should feel it down the sides of your back', 'Once you can take ten seconds, try a full Pull-Up'],
+    tips: ['Keep a little pull in your shoulders at the bottom', 'You should feel it down the sides of your back', 'Once you can take ten seconds, try a full Pull-Up'],
     breathe: 'Breathe out slowly all the way down. Breathe in as you stand back up.',
   },
   'l-sit-pull-up': {
@@ -256,7 +256,7 @@ const PULL_UPS: Record<string, Move> = {
     view: [-24, 6],
     steps: [
       {
-        say: 'Pick a bar with clear space above it. Hold it just wider than your shoulders, palms away, wrists rolled over the top. Hang, legs a little in front.',
+        say: 'Pick a bar with clear space above it. From a box, hold it just wider than your shoulders, palms away, wrists over the top. Step off, legs a little in front.',
         hips: [5, hangHips(26) + 1], lean: -7, curl: 6, shrug: 1, arms: { to: [0, BAR, 26], bend: [0.45, -1, 0.45] },
         legs: { upper: [16, 1], lower: [13, 1], toes: [45, 0] },
       },
@@ -271,7 +271,7 @@ const PULL_UPS: Record<string, Move> = {
         legs: { upper: [18, 1], lower: [6, 1], toes: [40, 0] },
       },
       {
-        say: 'Push down until your arms are straight and the bar is at the top of your thighs. Then come down the same way, slowly, to a hang.',
+        say: 'Push down until your arms are straight and the bar is at the top of your thighs. Come down the same way, slowly, to a hang. Step onto the box to finish.',
         hips: [-12, 229], lean: 12, curl: 4, nod: -6, arms: { to: [0, BAR, 26], bend: [-1, 0, 0.3] },
         legs: { upper: [-4, 1], lower: [-8, 1], toes: [30, 0] },
       },
@@ -384,7 +384,7 @@ const PULLDOWNS: Record<string, Move> = {
     breathe: 'Breathe out as you pull the bar down, in as you let it rise.',
   }),
   'close-grip-pulldown': pulldown({
-    up: [2, 160, 6.5], down: [5, 90, 6.5], elbow: [0.2, -1, 0.5], lean: [-6, -13], view: [16, 10],
+    up: [2, 160, 6.5], down: [5, 90, 6.5], elbow: [-0.2, -1, 0.12], lean: [-6, -13], view: [16, 10],
     grab: b => {
       const top: V3 = [b.grip[0], b.grip[1] + 12, 0];
       return [
@@ -401,10 +401,10 @@ const PULLDOWNS: Record<string, Move> = {
     breathe: 'Breathe out as you pull the handle down, in as you let it rise.',
   }),
   'wide-grip-pulldown': pulldown({
-    up: topHand(55), down: [1, 98, 55], elbow: [-0.1, -1, 0.1], view: [-62, 10],
+    up: topHand(45), down: [1, 97, 45], elbow: [-0.1, -1, 0.1], view: [-62, 10],
     grab: b => [...latBar([b.grip[0], b.grip[1] + 4, 0], 66, 47), cable([b.grip[0], b.grip[1] + 10, 0])],
     say: [
-      'Stand to take the bar out on its bent ends, palms facing away. Sit with the pad pressing on your thighs, feet flat, arms straight.',
+      'Stand to take the bar wide, hands just inside the bends, palms facing away. Sit with the pad pressing on your thighs, feet flat, arms straight.',
       'Lean back a little and pull your elbows down and in until the bar reaches the top of your chest. Then let it rise slowly.',
     ],
     cue: 'Stop at your chest; lower only rolls your shoulders forward. Keep your bottom on the seat as the bar goes up.',
@@ -468,11 +468,11 @@ const PULLDOWNS: Record<string, Move> = {
     steps: [
       {
         say: 'Stand to take the bar wide, palms facing forward. Sit well forward with your thighs snug under the pad, back upright, arms straight.',
-        hips: [0, SEAT + 10], lean: 5, shrug: 3, nod: 8, arms: { to: [-9, 152.5, 48], bend: [-0.1, -1, 0.1] }, legs: LEGS_SEATED,
+        hips: [0, SEAT + 10], lean: 5, shrug: 3, nod: 8, arms: { to: [-9, 154, 45], bend: [-0.1, -1, 0.1] }, legs: LEGS_SEATED,
       },
       {
-        say: 'Tip your head forward a little and pull the bar straight down behind it to ear level. Let it rise slowly. Stand up with it to finish.',
-        hips: [0, SEAT + 10], lean: 9, curl: -3, nod: 18, arms: { to: [-9, 114, 48], bend: [-0.1, -1, 0.1] }, legs: LEGS_SEATED,
+        say: 'Lean forward a little from your hips, neck long, and pull the bar down behind your head to ear level. Let it rise slowly. Stand up with it to finish.',
+        hips: [0, SEAT + 10], lean: 13, curl: -3, nod: 5, arms: { to: [-9, 114, 45], bend: [-0.1, -1, 0.1] }, legs: LEGS_SEATED,
       },
     ],
     kit: b => [...station({ drop: -9 }), ...latBar([b.grip[0], b.grip[1] + 1, 0], 66, 47), cable([b.grip[0], b.grip[1] + 7, 0], -9)],
@@ -537,7 +537,7 @@ const PULLDOWNS: Record<string, Move> = {
         hips: [-12, 90], lean: 30, curl: -6, nod: -8, shrug: 2, arms: { upper: [132, 3], lower: [140, 3] }, legs: { to: foot(0, 11), bend: [1, 0, 0.1] },
       },
       {
-        say: 'Without bending your elbows, sweep the bar down in an arc until it touches your thighs. Then let it rise to head height.',
+        say: 'Without bending your elbows, sweep the bar down in an arc until it touches your thighs. Then let it rise until your hands are just above your head.',
         hips: [-12, 90], lean: 25, curl: -8, nod: -4, arms: { upper: [-6, 3], lower: [4, 3] }, legs: { to: foot(0, 11), bend: [1, 0, 0.1] },
       },
     ],
@@ -553,7 +553,7 @@ const PULLDOWNS: Record<string, Move> = {
     view: [26, 10],
     steps: [
       {
-        say: 'Set the seat so your shoulders are level with the round joints the machine turns on. Rest your elbows on the pads and let them go up overhead.',
+        say: 'Set the seat so your shoulders are level with the joints the machine turns on. Elbows on the pads, hands light on the bar, let your arms go up overhead.',
         hips: [0, SEAT + 10], lean: -14, arms: { upper: [158, 4], lower: [218, -8] }, legs: LEGS_SEATED,
       },
       {
@@ -707,7 +707,7 @@ const HANGS: Record<string, Move> = {
         ...hung({ lean: -42, curl: 22, nod: 8, legs: { upper: [112, -3], lower: [108, -3], toes: [140, 0] } }, 26, -18),
       },
       {
-        say: 'Keep going until your toes touch the bar between your hands. Then lower your legs slowly to a still hang.',
+        say: 'Keep going until your toes touch the bar between your hands. Then lower your legs slowly to a still hang. Step back onto the box to finish.',
         ...hung({ lean: -50, curl: 34, nod: 12, legs: { to: [14, 208, 5], bend: [1, 0.2, 0], toes: [224, 0] } }, 26, -24),
       },
     ],
@@ -740,7 +740,7 @@ const HANGS: Record<string, Move> = {
     view: 24,
     steps: [
       {
-        say: 'Step up to the bar, palms away, hands just wider than your shoulders. Hang with straight arms and lift your bent knees until your thighs are level.',
+        say: 'Step onto a box and hold the bar, palms away, just wider than your shoulders. Step off, arms straight, and lift your bent knees until your thighs are level.',
         ...hung({ lean: -14, curl: 12, shrug: 1, legs: { upper: [92, 0], lower: [2, 0], toes: [70, 0] } }, 26, -4, 205),
       },
       {
@@ -750,7 +750,7 @@ const HANGS: Record<string, Move> = {
     ],
     kit: () => [...ceilingBar(205), mount()],
     arrows: ['knees'],
-    cue: 'Your legs never drop below level until you finish. It is a short move: roll your hips up, don\'t swing your legs.',
+    cue: 'Legs never drop below level until you step back onto the box. Roll your hips up, don\'t swing your legs.',
     tips: ['Think of lifting your tailbone, not your knees', 'You should feel it low down in your stomach', 'Too hard? Do the Reverse Crunch on the floor instead'],
     breathe: 'Breathe out as you curl your hips up, in as you lower them.',
   },
@@ -825,7 +825,7 @@ const ROWS: Record<string, Move> = {
       },
     ],
     kit: () => [
-      rod([0, 84.7, -64], [0, 84.7, 0], 1.7), rod([0, 84.7, 0], [0, 84.7, 64], 1.7),
+      rod([0, 84.7, -64], [0, 84.7, -24], 1.7), rod([0, 84.7, -24], [0, 84.7, 0], 1.7, 30), rod([0, 84.7, 0], [0, 84.7, 24], 1.7, 30), rod([0, 84.7, 24], [0, 84.7, 64], 1.7),
       ...[1, -1].flatMap(s => [post([3, 0, 60 * s], [3, 118, 60 * s], 2.4), post([-18, 2.4, 60 * s], [24, 2.4, 60 * s], 2.2)]),
     ],
     cue: 'Squeeze your bottom so your hips don\'t sag. Your body moves as one straight board.',

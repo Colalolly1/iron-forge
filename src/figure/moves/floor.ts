@@ -206,7 +206,7 @@ function clap(): Move {
     ],
     cue: 'Land with your hands back where they were and your elbows soft, then sink straight into the next one.',
     breathe: 'Breathe in on the way down and out hard as you push off the floor.',
-    tips: ['Your whole body rises in one piece, hips and chest together', 'Stop when you can no longer get your hands back in time', 'Too hard? Do it with your hands on a bench'],
+    tips: ['Your whole body rises in one piece, hips and chest together', 'Stop when you can no longer get your hands back in time', 'Not ready? Skip the clap. Just let your hands leave the floor'],
   };
 }
 
@@ -280,7 +280,7 @@ const PUSH_UPS: Record<string, Move> = {
   ], b => onBack(b)),
 
   'deficit-push-up': pushUp({
-    view: [32, 9], hands: 9, low: 16.5, out: 34, behind: 7, bend: [-1, 0, 0.7], bendLow: [-1, 0.5, 0.35],
+    view: [32, 9], hands: 9, low: 17.5, out: 35, behind: 3, bend: [-1, 0, 0.7], bendLow: [-0.6, 1, 0.8],
   }, [
     'Put each hand on a low block or a pair of handles, a little wider than your shoulders. Body in one line from head to heels.',
     'Let your chest sink between the blocks until it is lower than your hands. Then press up until your arms are straight.',
@@ -288,7 +288,7 @@ const PUSH_UPS: Record<string, Move> = {
     'Too hard? Take the blocks away until you can do ten',
     'You should feel your chest stretch at the bottom',
     'Check the blocks cannot slide or tip',
-  ], b => boxes(b.armR.c[0] + 2, 35, 9)),
+  ], b => boxes(b.armR.c[0] + 2, 36, 9)),
 
   'ring-push-up': pushUp({
     view: [32, 8], hands: RINGS - 4, low: 34, out: 22, outLow: 29, behind: 9,
@@ -518,7 +518,7 @@ const DIPS: Record<string, Move> = {
       steps: [
         {
           ...one(10.5, 102.2, -14, 146, [-1, 0, 0]),
-          say: 'Hands on the edge of a bench, beside your hips. Straighten your arms, slide your hips off the front, legs out on your heels.',
+          say: 'Hold the edge of a bench beside your hips, fingers pointing forward. Straighten your arms, slide your hips off the front, legs out on your heels.',
         },
         {
           ...one(12, 74, 3, 160, [-1, 0.2, 0]),
@@ -602,7 +602,7 @@ const INVERTED: Record<string, Move> = {
       },
       {
         ...pike([PIKE.hand + 11, 29], { ...palm(PIKE.hand, 25), bend: [-1, 0.4, 0.75] }, 4),
-        say: 'Bend your elbows and lower the top of your head to the floor just in front of your hands. Then push back up and away.',
+        say: 'Bend your elbows until the top of your head lightly touches the floor, just in front of your hands. Then push back up and away.',
       },
     ],
     cue: 'Keep your hips high. If they drop, it turns into an ordinary push-up.',
@@ -615,17 +615,18 @@ const INVERTED: Record<string, Move> = {
     steps: [
       {
         ...onHeels(1, 60.2, { ...palm(0, 27), bend: [-1, 0, 0.6] }),
-        say: 'Face a wall, hands wider than your shoulders, fingertips about 15 cm from it. Kick up so your heels rest on it, arms straight.',
+        say: 'Lay folded mats by a wall. Put your hands either side, wider than your shoulders, 15 cm from the wall. Kick up so your heels rest on it, arms straight.',
       },
       {
-        ...onHeels(9, 29.5, { ...palm(0, 27), bend: [-1, 0.3, 0.8] }),
-        say: 'Lower slowly, elbows pointing away from the wall and out, until your head lightly touches the floor. Then push up to straight arms.',
+        ...onHeels(9, 35.5, { ...palm(0, 27), bend: [-1, 0.3, 0.8] }),
+        say: 'Lower slowly, elbows away from the wall and out, until your head lightly touches the mats. Push up to straight arms. To finish, bring one foot down at a time.',
       },
     ],
     cue: 'Go down slowly every time. Your head should touch like an egg, never drop.',
     breathe: 'Breathe in on the way down and out as you push up.',
-    tips: ['Put folded mats under your head: a thicker pile is easier', 'You should feel it in your shoulders and the backs of your arms', 'To finish, bring one foot down at a time'],
-    kit: () => [board(WALL, 1)],
+    tips: ['First: hold a wall handstand for a minute, do ten pike push-ups', 'You should feel it in your shoulders and the backs of your arms', 'A thicker pile of mats makes it easier'],
+    // Two mats under the head, between the hands.
+    kit: () => [board(WALL, 1), ...[1.5, 4.5].map(y => pad([-14, y, 0], [22, y, 0], 2.6, 34, [0, 1, 0], -30))],
   },
 
   'handstand-hold': {
@@ -1077,12 +1078,16 @@ const burpee = (): Move => {
       { ...crouch(arms), say: 'Push up and jump your feet back in, close behind your hands.' },
       {
         hips: [0, 106], lean: 0, curl: -6, arms: { upper: [172, 6], lower: [176, 2], open: true }, legs: { to: [0, 22, 11], toes: [36], bend: [1, 0, 0] },
-        say: 'Jump up with your arms overhead. Land softly with your knees bent and go straight into the next one.',
+        say: 'Jump straight up with your arms overhead, feet just off the floor.',
+      },
+      {
+        hips: [-18, 72], lean: 32, curl: -6, nod: -10, arms: { upper: [62, 10], lower: [78, 2], open: true }, legs: { to: foot(0, 11), bend: [1, 0.3, 0.15] },
+        say: 'Land on the balls of your feet, then your heels, knees bent. Go straight into the next one.',
       },
     ],
     cue: 'Find a pace you can keep. Steady ones beat five fast ones and a long rest.',
     breathe: 'Breathe out as you jump up, in as you go down. Keep it steady.',
-    tips: ['Squeeze your stomach as your feet land, so your back does not sag', 'Land softly, knees bent', 'Step back and forward instead of jumping to make it easier'],
+    tips: ['Squeeze your stomach as your feet land, so your back does not sag', 'Knees point over your toes when you land, never inwards', 'Step back and forward instead of jumping to make it easier'],
   };
 };
 
@@ -1092,6 +1097,9 @@ const burpeePullUp = (): Move => {
   const bar = 224;
   const bx = 8;
   const hold = (bend: V3): Limb => ({ to: [bx, bar, 25], bend });
+  const hang: Pose2 = {
+    hips: hung(0, bar - 57, 2, -4), lean: 2, curl: -4, nod: -10, arms: { upper: [172, 7.5], lower: [172, 7.5] }, legs: { to: [-8, bar - 188.5, 11], toes: [30], bend: [1, 0, 0] },
+  };
   return {
     view: [32, 7], loop: 'round',
     steps: [
@@ -1099,18 +1107,20 @@ const burpeePullUp = (): Move => {
       { ...crouch(arms), say: 'Squat down and put both hands flat on the floor in front of your feet.' },
       { ...low, say: 'Jump your feet back and lower your chest to the floor, body in one straight line.' },
       { ...crouch(arms), say: 'Push up and jump your feet back in, close behind your hands, under the bar.' },
-      {
-        hips: hung(0, bar - 57, 2, -4), lean: 2, curl: -4, nod: -10, arms: { upper: [172, 7.5], lower: [172, 7.5] }, legs: { to: [-8, bar - 188.5, 11], toes: [30], bend: [1, 0, 0] },
-        say: 'Jump up and catch the bar with your palms facing away, hands just wider than your shoulders.',
-      },
+      { ...hang, say: 'Jump up and catch the bar with your palms facing away, hands just wider than your shoulders.' },
       {
         hips: hung(-9, bar - 8, -9, -9), lean: -9, curl: -9, nod: -8, arms: hold([-0.2, -1, 0.5]), legs: { to: [-15, bar - 137, 11], toes: [22], bend: [1, 0, 0] },
-        say: 'Use the jump to pull your chin over the bar. Lower yourself, drop down with soft knees and start again.',
+        say: 'Use the jump to pull your chin over the bar. Then lower yourself slowly until your arms are straight.',
+      },
+      hang,
+      {
+        hips: [-24, 72], lean: 30, curl: -6, nod: -10, arms: { upper: [40, 12], lower: [70, 4], open: true }, legs: { to: foot(-6, 11), bend: [1, 0.3, 0.15] },
+        say: 'Let go and land softly on bent knees. Steady yourself, then start the next one.',
       },
     ],
     cue: 'Let the jump do half the pull. Go straight from your legs into your arms without hanging still.',
     breathe: 'Breathe out as you jump and pull, in on the way down.',
-    tips: ['Lower yourself under control before you let go', 'You should feel the pull in the sides of your back', 'No pull-up yet? Jump from a box so your legs do more'],
+    tips: ['Never let go from the top: straighten your arms first', 'You should feel the pull in the sides of your back', 'No pull-up yet? Jump from a box so your legs do more'],
     kit: () => [
       post([bx, 0, -78], [bx, bar + 1.5, -78], 2.4), post([bx, 0, 78], [bx, bar + 1.5, 78], 2.4),
       rod([bx, bar, -78], [bx, bar, 0], 1.7), rod([bx, bar, 0], [bx, bar, 78], 1.7),
@@ -1387,7 +1397,7 @@ const donkeyKick: Move = {
     { ...FOURS.pose, arms: fourHand, legs: FOURS.ankle, say: 'On hands and knees, hands under your shoulders, knees under your hips. Back flat, stomach pulled in.' },
     {
       ...FOURS.pose, arms: fourHand, legs: { r: { upper: [-86, 0], lower: [-178, 0], toes: [-92] }, l: FOURS.ankle },
-      say: 'Keep the knee bent and push that heel up to the ceiling until your thigh is level. Squeeze, then lower without touching down.',
+      say: 'Keep the knee bent and push that heel up to the ceiling until your thigh is level. Squeeze, then lower the knee slowly beside the other one.',
     },
   ],
   cue: 'Stop when your thigh is level with your back. Any higher and your lower back is doing it.',

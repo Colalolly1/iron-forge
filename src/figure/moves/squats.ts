@@ -169,11 +169,13 @@ const cupped = (p: Trunk, spot: Spot, apart = 5): Limb => ({ to: onTrunk(p, spot
 
 
 /** Half a rack behind the figure, with arms to catch the bar at a height. */
-const spotterArms = (y: number, x = -38): Solid[] => [1, -1].flatMap(k => [
+const spotterArms = (y: number, x = -38, long = 66): Solid[] => [1, -1].flatMap(k => [
   post([x, 0, 50 * k], [x, 165, 50 * k], 2.4, -2),
-  post([x - 14, 2.4, 50 * k], [x + 62, 2.4, 50 * k], 2.2, -2),
-  post([x, y, 50 * k], [x + 66, y, 50 * k], 2.2),
+  post([x - 14, 2.4, 50 * k], [x + long - 4, 2.4, 50 * k], 2.2, -2),
+  post([x, y, 50 * k], [x + long, y, 50 * k], 2.2),
 ]);
+/** The safety bars of a whole rack, from its back posts to the front ones, a hand's width under the bar at the bottom of the squat. */
+const safeties = (low: Trunk, load: Spot, front = 70): Solid[] => spotterArms(onTrunk(low, load)[1] - 9.5, -38, front + 38);
 
 /** A safety squat bar on the shoulders: padded yoke, two handles in front, sleeves dropped a little. */
 function safetyBar(b: Body, plate = 17): Solid[] {
@@ -222,8 +224,11 @@ const handsUp = (p: Trunk, x: number, out: number): Limb => {
   return { to: [x, s[1] + Math.sqrt(57.3 ** 2 - (out - 17.5) ** 2 - (s[0] - x) ** 2), out], bend: [0.4, -0.2, 1] };
 };
 
-/** Dumbbells resting on the fronts of the shoulders, palms facing each other. */
-const dbRack = (p: Trunk): Limb => ({ to: onTrunk(p, [5, 13], 21), bend: along(p, -1, 0.7, 0.15) });
+/** Dumbbells resting on the shoulders, palms facing each other, the upper arms pointing as far forward however much the body leans. */
+const dbRack = (p: Trunk): Limb => {
+  const l = p.lean ?? 0;
+  return { to: onTrunk(p, [8.5 + l * 0.13, 9.5 - l * 0.17], 20), bend: along(p, -0.5 + l * 0.016, 1, 0.05) };
+};
 const dbsAlong = (b: Body, dir: V3): Solid[] => [...dumbbell(b.armR.c, dir), ...dumbbell(b.armL.c, dir)];
 
 /** Kettlebells in the rack: fists under the chin, elbows tucked, the bells lying on the forearms. */
@@ -518,6 +523,15 @@ function calfRaise({ angles = [-20, 40], arms, say, kit, view = -38, breathe, cu
 const steadyPost = (z: number): Solid[] => [post([52, 0, z], [52, 175, z], 2.6, -4), post([50, 2.4, z], [72, 2.4, z], 2.2, -10)];
 const steadyHand = (out: number): Limb => ({ to: [52, 128, out], bend: [-0.2, -1, 0.3] });
 
+/** Arms folded up round a bar in the crooks of the elbows, for a body in a given position. */
+const cradle = (p: Trunk): Limb => ({ upper: [22 - (p.lean ?? 0) + 6, 8], lower: [132 - (p.lean ?? 0) * 0.5, -20] });
+const ZERCHER: { load: Spot; stance: Stance } = { load: [-24, 15], stance: { out: 18, toe: 22 } };
+/** Where the safety bars go for it. */
+const ZERCHER_LOW = (() => {
+  const p = squat(40, 28, ZERCHER.load, ZERCHER.stance);
+  return crook(solve({ ...p, arms: cradle(p) }))[1] - 9.5;
+})();
+
 export const SQUATS: Record<string, Move> = {
   'bb-squat': backSquat({
     view: 29,
@@ -526,44 +540,45 @@ export const SQUATS: Record<string, Move> = {
       'Stand up to lift the bar off the hooks, then take two small steps back. Feet shoulder width apart, toes turned out a little.',
       'Bend your knees and hips together and sit down until the crease of your hips is level with your knees. Then push the floor away to stand.',
     ]),
+    extra: () => safeties(squat(41, 46, MID_BAR, { out: 17, toe: 18 }), MID_BAR),
     breathe: 'Take a big breath and hold it on the way down. Let it out near the top.',
     cue: 'Knees go the same way as your toes, heels stay down, and the bar stays over the middle of your feet.',
-    tips: ['Set the safety bars just below the bar at its lowest point', 'Keep your chest up and your back as flat as the dashed line', 'To finish, walk in until the bar hits the rack, then bend your knees'],
+    tips: ['Safety bars just below your lowest point. Stuck? Sit the bar on them', 'Keep your chest up and your back as flat as the dashed line', 'To finish, walk in until the bar hits the rack, then bend your knees'],
   }),
   'high-bar-squat': backSquat({
     load: HIGH_BAR, stance: { out: 16, toe: 20 }, grip: 32, view: 29,
     stops: fromRack(8, [36, 38], [
       'Set the rack hooks level with the middle of your chest. Rest the bar on the muscle at the base of your neck, never on the bone, elbows under the bar.',
       'Stand up to lift the bar off, then take two small steps back. Feet shoulder width apart, toes turned out a little.',
-      'Sit straight down between your heels, chest tall, until your hips are just below your knees. Then drive straight back up.',
+      'Sit straight down between your heels, chest tall, until your hips are just below your knees. Then drive back up. To finish, walk the bar into the rack.',
     ]),
     breathe: 'Take a big breath and hold it on the way down. Let it out near the top.',
     cue: 'Let your knees travel forward over your toes. That is what keeps your body upright.',
-    tips: ['Set the safety bars just below the bar at its lowest point', 'Keep your chest tall and your heels on the floor', 'You should feel it most in the fronts of your thighs'],
+    tips: ['Safety bars just below your lowest point. Stuck? Sit the bar on them', 'Keep your chest tall and your heels on the floor', 'You should feel it most in the fronts of your thighs'],
   }),
   'low-bar-squat': backSquat({
     load: LOW_BAR, stance: { out: 20, toe: 25 }, grip: 42, view: -30, plate: 15,
-    stops: fromRack(11, [42, 58], [
+    stops: fromRack(11, [42, 51.5], [
       'Set the rack hooks a little below mid-chest. Rest the bar across the backs of your shoulders, a hand\'s width below your neck, hands wide, chest up.',
       'Stand up to lift the bar off, then take two small steps back. Feet a little wider than your shoulders, toes turned out.',
-      'Push your hips back and lean forward as you sit, until the crease of your hips is level with your knees. Then drive your hips up.',
+      'Push your hips back and lean forward as you sit, until your hips are level with your knees. Then drive your hips up. To finish, walk the bar into the rack.',
     ]),
     breathe: 'Take a big breath and hold it on the way down. Let it out near the top.',
     cue: 'You lean further forward than in other squats. That is right, as long as your back stays flat.',
-    tips: ['Set the safety bars just below the bar at its lowest point', 'Squeeze your shoulder blades together to hold the bar still', 'You should feel it in your bum and thighs, not your lower back'],
+    tips: ['Safety bars just below your lowest point. Stuck? Sit the bar on them', 'Squeeze your shoulder blades together to hold the bar still', 'You should feel it in your bum and thighs, not your lower back'],
   }),
   'front-squat': squatMove({
     load: FRONT_BAR, stance: { out: 16, toe: 20 }, more: RACKED, view: 28, line: 'back',
     stops: fromRack(3, [37, 23], [
       'Set the rack hooks just below your shoulders. Rest the bar on the fronts of your shoulders, close to your throat, fingers under it, elbows pointing forward.',
       'Stand up to lift the bar off, then take two small steps back. Feet shoulder width apart, toes turned out a little.',
-      'Sit straight down between your heels, elbows still pointing forward, until your hips are just below your knees. Then stand straight back up.',
+      'Sit straight down between your heels, elbows still forward, until your hips are just below your knees. Then stand back up. To finish, walk the bar into the rack.',
     ]),
     arms: frontRack,
-    kit: b => fullBar(b.grip),
+    kit: b => [...fullBar(b.grip), ...safeties(squat(37, 23, FRONT_BAR, { out: 16, toe: 20 }, MIDFOOT, RACKED), FRONT_BAR)],
     breathe: 'Take a big breath and hold it on the way down. Let it out near the top.',
     cue: 'Keep your elbows up. If they drop, the bar rolls forward and your back rounds.',
-    tips: ['Your shoulders hold the bar, your fingers only steady it', 'If your wrists hurt, cross your arms over the bar instead', 'You should feel it in the fronts of your thighs'],
+    tips: ['Your shoulders hold the bar, your fingers only steady it', 'If your wrists hurt, cross your arms over the bar instead', 'Safety bars just below your lowest point. Stuck? Rest the bar on them'],
   }),
   'pause-squat': backSquat({
     stance: { out: 18, toe: 20 },
@@ -574,7 +589,7 @@ export const SQUATS: Record<string, Move> = {
     ],
     breathe: 'Breathe in at the top and hold it through the pause. Let it out as you stand up.',
     cue: 'Stay tight while you wait. Do not relax, sink lower or let your back round.',
-    tips: ['Learn the ordinary back squat first, and use less weight here', 'Set the safety bars just below the bar at its lowest point', 'You should feel your thighs and bum working the whole time'],
+    tips: ['Learn the ordinary back squat first, and use less weight here', 'Safety bars just below your lowest point. Stuck? Sit the bar on them', 'You should feel your thighs and bum working the whole time'],
   }),
   'tempo-squat': backSquat({
     stance: { out: 17, toe: 18 },
@@ -585,18 +600,18 @@ export const SQUATS: Record<string, Move> = {
     ],
     breathe: 'Take a big breath at the top, hold it on the slow way down, let it out as you stand.',
     cue: 'Keep one steady speed all the way down. Most people rush the last part.',
-    tips: ['Count in your head on every rep', 'Keep your chest up and your back as flat as the dashed line', 'You should feel your thighs burn before the weight feels heavy'],
+    tips: ['Safety bars just below your lowest point. Stuck? Sit the bar on them', 'Keep your chest up and your back as flat as the dashed line', 'You should feel your thighs burn before the weight feels heavy'],
   }),
   'box-squat': backSquat({
     load: [-6.5, -10], stance: { out: 24, toe: 28 }, grip: 40, view: 34, plate: 15,
     stops: [
       { y: 'top', lean: 10, say: 'Put a box about knee height behind you. Take the bar from a rack, step back until you are just in front of the box, feet wider than your shoulders.' },
-      { y: 45.5, lean: 51, say: 'Push your hips back until you sit on the box, shins nearly upright. Stay tight for a second, then drive up off your whole foot.' },
+      { y: 46, lean: 52, over: -6.5, say: 'Push your hips back until you sit on the box, shins nearly upright. Stay tight for a second, then drive up off your whole foot.' },
     ],
-    extra: () => [step(-32, 36, 36, 46, 0, -10)],
+    extra: () => [step(-39, 36.5, 36, 46, 0, -10)],
     breathe: 'Take a big breath before you sit back and hold it. Let it out as you stand up.',
     cue: 'Sit down under control. Never drop onto the box or rock back and forth to get up.',
-    tips: ['Try it without the bar first, to know where the box is', 'Keep your back flat and your chest up while you sit', 'You should feel it in your bum and the backs of your thighs'],
+    tips: ['Try it without the bar first, to know where the box is', 'Keep your back flat and your chest up while you sit', 'Set the safety bars just below where the bar is when you sit'],
   }),
   'pin-squat': backSquat({
     stance: { out: 17, toe: 18 },
@@ -630,7 +645,7 @@ export const SQUATS: Record<string, Move> = {
     kit: b => safetyBar(b),
     breathe: 'Take a big breath and hold it on the way down. Let it out near the top.',
     cue: 'The bar tries to tip you forward. Push your upper back into the pad to stay upright.',
-    tips: ['Set the safety bars just below the bar at its lowest point', 'Hold the handles lightly, do not pull them up or down', 'You should feel it in your thighs, and your upper back works too'],
+    tips: ['Rack\'s catch bars just below your lowest point. Stuck? Sit it on them', 'Hold the handles lightly, do not pull them up or down', 'You should feel it in your thighs, and your upper back works too'],
   }),
   'hatfield-squat': squatMove({
     load: [-2, -7], stance: { out: 17, toe: 18 }, view: 16,
@@ -646,12 +661,12 @@ export const SQUATS: Record<string, Move> = {
     ],
     breathe: 'Take a big breath and hold it on the way down. Let it out near the top.',
     cue: 'Your hands keep you balanced and upright. Your legs do the lifting, so only pull if you get stuck.',
-    tips: ['Set the safety bars just below the bar at its lowest point', 'Let your knees go forward, heels staying down', 'You should feel it almost all in the fronts of your thighs'],
+    tips: ['Set the rack\'s catch bars just below the bar\'s lowest point', 'Let your knees go forward, heels staying down', 'You should feel it almost all in the fronts of your thighs'],
   }),
   'cyclist-squat': backSquat({
     load: HIGH_BAR, stance: { out: 9, toe: 8, heel: 24 }, over: 9, grip: 32, line: undefined,
     stops: [
-      { y: 'top', lean: 5, say: 'Take the bar from a rack, high on your upper back. Step your heels onto a wedge or two small plates, feet close together, toes on the floor.' },
+      { y: 'top', lean: 5, say: 'Put a wedge or two small plates two steps behind you, inside the rack. Take the bar high on your upper back, step back and set your heels on it, feet close together.' },
       { y: 34, lean: 29, say: 'Sit straight down, body upright, letting your knees go well past your toes, until your hips are close to your heels. Then stand up.' },
     ],
     extra: () => heelWedge({ out: 9, toe: 8, heel: 24 }),
@@ -660,16 +675,16 @@ export const SQUATS: Record<string, Move> = {
     tips: ['Set the safety bars just below the bar at its lowest point', 'Go down slowly and do not bounce at the bottom', 'You should feel it low in your thighs, just above the knees'],
   }),
   'zercher-squat': squatMove({
-    load: [-24, 15], stance: { out: 18, toe: 22 }, view: 40, line: 'back',
+    ...ZERCHER, view: 40, line: 'back',
     stops: [
       { y: 'top', lean: 1, say: 'Set the rack hooks at belly height. Hold the bar in the crooks of your elbows, tight against you, fists up. Stand and step back, feet shoulder width.' },
       { y: 40, lean: 28, say: 'Sit down until your elbows come just inside your knees, chest up. Then push the floor away and stand tall.' },
     ],
-    arms: p => ({ upper: [22 - (p.lean ?? 0) + 6, 8], lower: [132 - (p.lean ?? 0) * 0.5, -20] }),
-    kit: b => fullBar(crook(b), 15),
+    arms: cradle,
+    kit: b => [...fullBar(crook(b), 15), ...spotterArms(ZERCHER_LOW)],
     breathe: 'Take a big breath and hold it on the way down. Let it out near the top.',
     cue: 'Keep the bar pressed into your body. If it drifts forward, it pulls your back round.',
-    tips: ['Wrap a pad or towel round the bar if it digs in', 'Keep your fists up so the bar cannot roll out', 'You should feel it in your thighs, bum and belly'],
+    tips: ['Wrap a pad or towel round the bar if it digs in', 'Keep your fists up so the bar cannot roll out', 'Safety bars just below the bar\'s lowest point. Stuck? Rest it on them'],
   }),
   'overhead-squat': squatMove({
     load: [-2.5, 0], stance: { out: 18, toe: 24 }, over: 8, view: 34, line: 'back', more: { shrug: 2 },
@@ -684,7 +699,7 @@ export const SQUATS: Record<string, Move> = {
     kit: b => fullBar(b.grip, 15),
     breathe: 'Take a big breath before you go down and hold it. Let it out as you stand.',
     cue: 'Keep pushing up against the bar the whole time. Slack arms are what make it tip.',
-    tips: ['Learn it with a broomstick first, then with an empty bar', 'If you lose it, let the bar drop behind you and step forward', 'Your shoulders stay still and tight while your thighs do the work'],
+    tips: ['Learn it with a broomstick first, then with an empty bar', 'Rubber plates only. If you lose it, let it drop behind, step forward', 'To finish, bend your knees and lower it to your upper back'],
   }),
   'landmine-squat': (() => {
     const stance = { out: 18, toe: 22 };
@@ -864,11 +879,11 @@ export const SQUATS: Record<string, Move> = {
       steps: [
         {
           hips: [-3, 91.5], lean: 0, curl: -5, legs: legTo([-3, 91.5], s), arms: { upper: [40, 2], lower: [60, -4], open: true },
-          say: 'Loop a strong band round a solid post at knee height. Step both legs into it so it sits behind your knees, and walk back until it is tight.',
+          say: 'Face a solid post with a strong band looped round it at knee height. Step both legs in so it sits behind your knees, and walk back until it is tight.',
         },
         {
           hips: [-40, 52], lean: 9, curl: -5, legs: legTo([-40, 52], s), arms,
-          say: 'Sit straight back until your thighs are level, shins upright, body tall, the band holding you. Stay there, then stand up.',
+          say: 'Sit straight back until your thighs are level, shins upright, body tall, the band holding you. Hold for about 30 seconds, then stand up.',
         },
       ],
       kit: (b: Body) => {
@@ -893,7 +908,7 @@ export const SQUATS: Record<string, Move> = {
         hips: [0, 80.5], lean: 0, legs: legTo([0, 80.5], { out: 12, toe: 6, x: 42 }), arms: { upper: [0, 8], lower: [4, 5], open: true },
       },
       {
-        say: 'Slide down until your thighs are level and your knees are right above your ankles. Hold still. To finish, push back up the wall.',
+        say: 'Slide down until your thighs are level and your knees are right above your ankles. Hold for 20 to 40 seconds, then push back up the wall.',
         hips: [0, 50], lean: 0, legs: legTo([0, 50], { out: 12, toe: 6, x: 42 }), arms: { upper: [0, 8], lower: [4, 5], open: true },
       },
     ],
@@ -906,7 +921,7 @@ export const SQUATS: Record<string, Move> = {
     load: [-8, 2], stance: { out: 21, toe: 30 }, view: 60, arrows: [],
     stops: [
       { y: 'top', lean: 1, say: 'Stand with your feet a little wider than your shoulders, toes turned out, hands together in front of your chest.' },
-      { y: 25, lean: 34, say: 'Sink as low as you can with your heels down, elbows inside your knees. Gently press your knees out and stay there.' },
+      { y: 25, lean: 34, say: 'Sink as low as you can with your heels down, elbows inside your knees. Gently press your knees out and stay there for 30 seconds.' },
     ],
     arms: (p, i) => ({ to: onTrunk(p, i ? [-10, 18] : [-10, 17], 2.5), bend: along(p, -1, 0, 0.9), open: true, fingers: [170, 0] }),
     breathe: 'Breathe slowly through your nose and sink a little lower with each breath out.',
@@ -969,12 +984,12 @@ export const SQUATS: Record<string, Move> = {
       view: 26, arrows: ['knees'],
       steps: [
         {
-          say: 'Loop a band round a post at knee height and step one leg in, band behind that knee. Step back until it pulls, then let the knee bend, heel up.',
+          say: 'Face a post with a band looped round it at knee height. Step one leg in, band behind that knee. Step back until it pulls, then let the knee bend, heel up.',
           hips: [-4, 91], lean: 2, curl: -4, arms, legs: { r: { to: bent.to, toes: [64, 4], bend: [1, 0.2, 0.1] }, l: left },
         },
         {
           say: 'Press that heel down and push the back of your knee into the band until the leg is straight. Hold for a second, let it bend, and swap legs after the set.',
-          hips: [-4, 92], lean: 0, curl: -4, arms, legs: { r: { to: [0, 8, 10], toes: [90, 4], bend: [1, 0.2, 0.1] }, l: left },
+          hips: [-4, 92.75], lean: 0, curl: -4, arms, legs: { r: { to: [0, 8, 10], toes: [90, 4], bend: [1, 0.2, 0.1] }, l: left },
         },
       ],
       kit: (b: Body) => {
@@ -1018,13 +1033,13 @@ export const SQUATS: Record<string, Move> = {
     load: FRONT_BAR, more: RACKED, rack: frontRack, wide: 29,
     kit: b => fullBar(b.grip, 16),
     say: [
-      'Take the bar from a rack, or lift it from the floor, onto the fronts of your shoulders. Elbows high, hands just outside your shoulders, feet shoulder width.',
+      'Take the bar from a rack at upper chest height onto the fronts of your shoulders and step back. Elbows high, hands just outside your shoulders, feet shoulder width.',
       'Sit down until your hips are just below your knees, chest up, elbows off your knees.',
-      'Stand up fast and let that speed carry the bar overhead until your arms are straight. Lower it to your shoulders and go again.',
+      'Stand up fast and let that speed carry the bar overhead until your arms are straight. Lower it to your shoulders. To finish, walk it back into the rack.',
     ],
     breathe: 'Breathe in as you sit down, out as you push the bar overhead.',
     cue: 'It is one movement. Start the press only as your legs finish straightening.',
-    tips: ['Move your head back to let the bar pass, then forward under it', 'Heels stay down until the bar leaves your shoulders', 'You should feel it in your thighs first, then your shoulders'],
+    tips: ['Move your head back to let the bar pass, then forward under it', 'Heels stay down until the bar leaves your shoulders', 'Rubber plates only. If you miss, push the bar forward, step back'],
   }),
   'db-thruster': thruster({
     load: [-1, 5], rack: dbRack, wide: 21,
@@ -1100,8 +1115,8 @@ export const SQUATS: Record<string, Move> = {
   'leg-press-calf-raise': legPress({
     short: 58, heels: [-20, 34], stance: { out: 10, toe: 3 },
     say: [
-      'Sit flat on the pads with only the balls of your feet on the bottom edge of the plate, legs nearly straight. Let it push your toes back towards you.',
-      'Push the plate away by pointing your toes as far as you can. Hold for a second, then let it come back slowly.',
+      'Push the plate up with your whole feet and leave the safety catches on. Slide your feet down until only the balls are on the bottom edge, knees nearly straight.',
+      'Let the plate push your toes back, then push it away by pointing them as far as you can. Hold for a second, then come back slowly.',
     ],
     breathe: 'Breathe out as you point your toes, in as the plate comes back.',
     cue: 'Only your ankles move. Your knees stay just short of straight the whole time.',
@@ -1168,7 +1183,7 @@ export const SQUATS: Record<string, Move> = {
     return {
       view: 24, arrows: ['hips'],
       steps: [
-        pose(-20, 'Stand under the shoulder pads with only the balls of your feet on the plate\'s lower edge. Legs nearly straight, let your heels sink below it.'),
+        pose(-20, 'Shoulders under the pads, balls of your feet on the plate\'s lower edge. Push up and turn the handles to free it. Legs nearly straight, let your heels sink.'),
         pose(40, 'Push up onto the balls of your feet, heels as high as they go. Hold for a second, then lower slowly.'),
       ],
       kit: (b: Body) => [
@@ -1176,7 +1191,7 @@ export const SQUATS: Record<string, Move> = {
       ],
       breathe: 'Breathe out as you rise, in as your heels sink.',
       cue: 'Keep your knees still. If they bend and straighten, your thighs are doing the work.',
-      tips: ['Go low enough to feel a stretch every rep', 'Keep your back against the pad', 'You should feel it in your calves only'],
+      tips: ['Go low enough to feel a stretch every rep', 'Turn the handles back to lock it before you step off', 'You should feel it in your calves only'],
     } satisfies Move;
   })(),
   'reverse-hack-squat': (() => {
@@ -1184,21 +1199,19 @@ export const SQUATS: Record<string, Move> = {
     const tilt = -10;
     const u = upOf(slant);
     const f = frontOf(slant);
-    const ankle: [number, number] = [-34, 26];
+    const ankle: [number, number] = [-20, 26];
     const s = { out: 17, toe: 16 };
-    const top = at(mid(ankle), [u, 83], [f, 9]);
-    const neck = at(top, [u, 51]);
-    const pose = (slide: number, lean: number, say: string): Step => {
-      const bent = alone({ hips: [0, 0], lean, curl: -5 }).neck;
-      const [x, y] = sub(at(neck, [u, -slide]), bent);
-      const p: Trunk = { hips: [x, y], lean, curl: -5 };
+    // The body keeps the slant of the pad and slides along it with the knees bending underneath.
+    const pose = (up: number, say: string): Step => {
+      const [x, y] = at(mid(ankle), [u, up], [f, -33.5]);
+      const p: Trunk = { hips: [x, y], lean: slant + 1, curl: -5 };
       return { ...p, nod: 0, say, arms: { to: onTrunk(p, [0, 16], 24), bend: along(p, -1, -0.1, 0.7) }, legs: legOn(p.hips, mid(ankle, s.out), s.toe, tilt) };
     };
     return {
       view: -26, arrows: ['hips'],
       steps: [
-        pose(0, 31, 'Face the machine, chest on the back pad, shoulders under the shoulder pads, feet shoulder width. Push up and turn the handles to free it.'),
-        pose(49, 50, 'Push your hips back and bend your knees, chest staying on the pad, until your thighs are level. Then drive back up.'),
+        pose(75, 'Face the machine, chest on the back pad, shoulders under the shoulder pads, feet shoulder width. Push up and turn the handles to free it.'),
+        pose(22, 'Push your hips back and bend your knees, chest staying on the pad, until your thighs are level. Then drive back up.'),
       ],
       kit: (b: Body) => {
         const N = b.neck;
@@ -1282,7 +1295,7 @@ export const SQUATS: Record<string, Move> = {
   'bb-calf-raise': calfRaise({
     high: 5, angles: [-15, 40], lean: 6, over: 8, view: -28,
     say: [
-      'Take a bar from a rack onto your upper back, as for a squat. Put the balls of your feet on a low block or two plates, heels on the floor.',
+      'First put a low block or two plates inside the rack, where you will stand. Take the bar onto your upper back, balls of your feet on the block, heels on the floor.',
       'Rise as high as you can onto the balls of your feet. Hold for a second, then lower your heels slowly to the floor.',
     ],
     arms: p => ({ to: onTrunk(p, MID_BAR, 35), bend: along(p, -1, -0.4, 0.1) }),

@@ -210,7 +210,7 @@ const PRESSES: Record<string, Move> = {
       stand, 12, place, bend);
     return {
       view: 26,
-      rep: 2,
+      rep: 3,
       steps: [
         ...before,
         {
@@ -218,13 +218,17 @@ const PRESSES: Record<string, Move> = {
           ...hold({ ...stand, legs: { to: foot(0, 12) } }, place, bend),
         },
         {
-          say: 'Push straight up behind your head until your arms are straight. Lower it slowly to the base of your neck. After your last rep, walk it back on to the hooks.',
+          say: 'Push straight up behind your head until your arms are straight.',
           ...hold({ ...stand, legs: { to: foot(0, 12) } }, [-5, 54.5, 18], [0, -0.3, 1]),
+        },
+        {
+          say: 'Lower slowly until the bar is level with your ears, then push up again. After your last rep, lower it to your upper back and walk it back on to the hooks.',
+          ...hold({ ...stand, legs: { to: foot(0, 12) } }, [-12, 18, 19], [0, -1, 0.4]),
         },
       ],
       kit: rackAndBar(before[0], { plate: 14 }),
       cue: 'Go light, and only as low as your shoulders let you without pushing your head forward.',
-      tips: ['Keep your neck long and your ribs down', 'Stop if the front of your shoulder pinches', 'You should feel it in your shoulders, not your neck'],
+      tips: ['Arms won’t go up by your ears? Do the Overhead Press instead', 'Stop if the front of your shoulder pinches', 'You should feel it in your shoulders, not your neck'],
       breathe: 'Breathe in as you lower the bar behind your head, out as you push it up.',
     };
   })(),
@@ -311,7 +315,7 @@ const PRESSES: Record<string, Move> = {
       says: [
         'Stand up with it and take two small steps back. Feet hip width, weight in the middle of your feet.',
         'Dip straight down a hand’s width by bending your knees. Chest stays up, heels stay down.',
-        'Without a pause, drive your legs straight. That push throws the bar up off your shoulders.',
+        'Pull your chin back and drive your legs straight without a pause. That push throws the bar up off your shoulders, close past your face.',
         'Finish the push with your arms until they are straight, head through between them.',
         'Lower it back to your shoulders, bending your knees to soften the landing. After your last rep, walk it back on to the hooks.',
       ],
@@ -342,7 +346,7 @@ const PRESSES: Record<string, Move> = {
       ],
       kit: b => [...UPRIGHT(), ...rackAndBar(racked, { plate: 17 })(b)],
       cue: 'Bring the bar right down to the top of your chest each time, not just to your forehead.',
-      tips: ['Set the rack’s safety bars level with your collarbones', 'Keep your bottom and upper back on the bench', 'You should feel it in the front of your shoulders'],
+      tips: ['Set the rack’s safety bars just below your collarbones', 'Keep your bottom and upper back on the bench', 'You should feel it in the front of your shoulders'],
       breathe: 'Breathe in as you lower the bar to your chest, out as you push it up.',
     };
   })(),
@@ -365,7 +369,7 @@ const PRESSES: Record<string, Move> = {
       ],
       kit: rackAndBar(racked, { plate: 15 }),
       cue: 'Your legs cannot help and nothing holds your back up, so use far less than you would standing.',
-      tips: ['Sit up as tall as you can the whole time', 'Keep your heels and the backs of your legs down', 'You should feel your shoulders push and your belly hold'],
+      tips: ['Set the rack’s safety bars just below your collarbones', 'Back rounding? Bend your knees a little or sit on a low pad', 'You should feel your shoulders push and your belly hold'],
       breathe: 'Sit tall and breathe in at the bottom, then out as you push up.',
     };
   })(),
@@ -380,7 +384,7 @@ const PRESSES: Record<string, Move> = {
       'Bend your knees and dip straight down a hand’s width. Keep your chest up and your heels on the floor.',
       'Push hard through the floor so your legs straighten and the dumbbells jump off your shoulders.',
       'Push them the rest of the way with your arms until they are straight over your shoulders.',
-      'Bring them back to your shoulders, bending your knees to soften the landing. Stand up tall before the next one.',
+      'Bring them back to your shoulders, bending your knees to soften the landing. Stand up tall before the next one. After your last rep, lower them to your sides.',
     ],
     // Palms in all the way up to the shoulders, so the handles turn with the forearms.
     kit: (b, phase) => bells(b, phase < 2 ? turning([X, Y, [-1, 0, 0]], phase) : X),
@@ -401,13 +405,13 @@ const PRESSES: Record<string, Move> = {
         ...hold({ hips: [1, 91.5], lean: 0, curl: -5, nod: 4, legs: { to: foot(0, 14) } }, [14, 4, 8], [0.3, -1, 0.2]),
       },
       {
-        say: 'Push up until your arms are straight over your head, then bring the handles back to your shoulders. After your last rep, bend your knees to set them down.',
-        ...hold({ hips: [-1, 92.3], lean: 5, curl: -5, nod: 4, legs: { to: foot(0, 14) } }, [4, 57, 8], STRAIGHT),
+        say: 'Push up, and a little forward with the handles, until your arms are straight. Bring them back to your shoulders. After your last rep, bend your knees to set them down.',
+        ...hold({ hips: [-1, 92], lean: 9, curl: -5, nod: 0, legs: { to: foot(0, 14) } }, [19, 52.5, 8], [0.4, -0.3, 1]),
       },
     ],
     kit: b => viking(b),
     cue: 'Squeeze your backside and keep your ribs down, so your lower back does not bend to help.',
-    tips: ['Stand close, so you push up and not away', 'Push your head through at the top', 'You should feel it in your shoulders and backs of your arms'],
+    tips: ['The handles swing forward as they rise, so lean in with them', 'Push your head through at the top', 'You should feel it in your shoulders and backs of your arms'],
     breathe: 'Breathe out as you push the handles up, in as you bring them down.',
   },
   'landmine-shoulder-press': (() => {
@@ -473,7 +477,7 @@ const PRESSES: Record<string, Move> = {
         ...OVER_IT, arms: { to: [8, 23, 10], bend: [-0.4, 0.2, 1] },
       },
       {
-        say: 'Stand up fast and guide them close past your belly to your shoulders. They rest on your forearms, fists near your collarbones, elbows on your ribs.',
+        say: 'Stand up fast, guiding them close past your belly, and slip your hands round under them. They rest on your forearms, fists near your collarbones, elbows on your ribs.',
         ...hold(TALL, [14, 0, -5], [0.1, -1, 0]),
       },
       {
@@ -490,7 +494,8 @@ const PRESSES: Record<string, Move> = {
     breathe: 'Breathe in with the bells at your shoulders, out as you push them up.',
   },
   'bottoms-up-press': {
-    view: 60,
+    view: 76,
+    arrows: [],
     rep: 1,
     steps: [
       {
@@ -500,7 +505,7 @@ const PRESSES: Record<string, Move> = {
       {
         say: 'Take it in one hand, fist at shoulder height, forearm upright. Squeeze the handle hard until the bell stops wobbling.',
         ...TALL,
-        arms: { r: { to: [15, 146, 28], bend: [0.3, -1, 0.3] }, l: FREE },
+        arms: { r: { to: [15, 146, 31], bend: [0.3, -1, 0.3] }, l: FREE },
       },
       {
         say: 'Push up slowly, wrist straight and bell balanced, until your arm is straight. Lower just as slowly. Do all your reps, then swap arms.',
@@ -537,7 +542,7 @@ const PRESSES: Record<string, Move> = {
       ],
       kit: rackAndBar(before[0], { plate: 14 }),
       cue: 'Your elbows never straighten, so your shoulders never get a rest.',
-      tips: ['Just clear your head, no higher', 'Keep your ribs down and your body still', 'You should feel a steady burn all over your shoulders'],
+      tips: ['Just clear your head, no higher', 'Front of your shoulder pinching? Do the Overhead Press instead', 'You should feel a steady burn all over your shoulders'],
       breathe: 'Breathe in each time the bar comes down, out as you lift it over your head.',
     };
   })(),
@@ -554,8 +559,8 @@ const PRESSES: Record<string, Move> = {
       },
     ],
     kit: b => pressMachine(b),
-    cue: 'If the handles start behind your shoulders, raise or move the seat before you push.',
-    tips: ['Keep your back on the pad', 'Keep your shoulders down away from your ears', 'You should feel it in the front of your shoulders'],
+    cue: 'Keep your elbows under your hands and a little in front of you, never pulled back behind your shoulders.',
+    tips: ['Keep your back on the pad', 'Handles behind you? Try the pair that face each other, if it has one', 'You should feel it in the front of your shoulders'],
     breathe: 'Breathe out as you push the handles up, in as you lower them.',
   },
   'smith-shoulder-press': {
@@ -619,7 +624,7 @@ const PRESSES: Record<string, Move> = {
     ],
     kit: b => log(b.grip),
     cue: 'Keep the log touching you all the way up. The further it is from your body, the heavier it feels.',
-    tips: ['Keep your back flat as it leaves the floor', 'Keep your elbows high when the log is on your chest', 'You should feel your legs do most of the lifting'],
+    tips: ['Keep your back flat as it leaves the floor', 'Keep your elbows high when the log is on your chest', 'Losing it overhead? Push it away in front, let go, step back'],
     breathe: 'Take a big breath before each push. Let it out once the log is overhead.',
   },
   'axle-press': {
@@ -648,8 +653,8 @@ const PRESSES: Record<string, Move> = {
       },
     ],
     kit: b => axle(b.grip),
-    cue: 'The bar is too thick to wrap your thumbs round, so your grip has to work all the way up.',
-    tips: ['Squeeze the bar before it leaves the floor', 'Keep your back flat and your chest up', 'You should feel it in your forearms, legs and shoulders'],
+    cue: 'The bar is too thick to close your hand round. Keep your thumbs round it and squeeze all the way up.',
+    tips: ['Losing it overhead? Push it away in front, let go, step back', 'Keep your back flat and your chest up', 'You should feel it in your forearms, legs and shoulders'],
     breathe: 'Take a big breath before each pull and push. Let it out with the bar overhead.',
   },
 };
@@ -658,7 +663,7 @@ const PRESSES: Record<string, Move> = {
 
 /** A lever machine you stand at and press: it turns on a post in front. */
 function viking(b: Body): Solid[] {
-  const hub: V3 = [135, 122, 0];
+  const hub: V3 = [205, 116, 0];
   const z = b.armR.c[2];
   const out: Solid[] = [rod([hub[0], hub[1], -z - 3], [hub[0], hub[1], z + 3], 2)];
   const level: V3 = [b.grip[0], b.grip[1], 0];
@@ -786,7 +791,7 @@ const RAISES: Record<string, Move> = {
     ],
     kit: b => bells(b, X),
     cue: 'Lead with your elbows, not your hands. Think of pushing the weights out to the walls, not up.',
-    tips: ['Keep your neck long and your shoulders low', 'Do not swing or shrug to get them up', 'You should feel it on the outside of your shoulders'],
+    tips: ['Palms face the floor at the top; never tip your thumbs down', 'Do not swing or shrug to get them up', 'You should feel it on the outside of your shoulders'],
     breathe: 'Breathe out as you lift your arms, in as you lower them.',
   },
   'cable-lateral-raise': {
@@ -810,7 +815,7 @@ const RAISES: Record<string, Move> = {
     view: [40, 14],
     steps: [
       {
-        say: 'Set the seat so your shoulders are level with the machine’s pivots. Upper arms against the pads, elbows bent, hands on the handles.',
+        say: 'Set the seat so your shoulders are level with the joints the machine turns on. Upper arms against the pads, elbows bent, hands on the handles.',
         ...SEATED, lean: -2, curl: -4, arms: { upper: lift(12, 0), lower: [90, 0] },
       },
       {
@@ -892,7 +897,7 @@ const RAISES: Record<string, Move> = {
     ],
     kit: b => bells(b, THUMBS_UP, 5.5),
     cue: 'This is a side raise that keeps going, all the way overhead with straight arms. Use very light weights.',
-    tips: ['Let your shoulders rise as your arms pass level', 'Keep your ribs down at the top', 'You should feel it in your shoulders and up to your neck'],
+    tips: ['Let your shoulders rise as your arms pass level', 'Keep your ribs down at the top', 'You should feel it on the sides and tops of your shoulders'],
     breathe: 'Breathe out as you sweep your arms up, in as you lower them.',
   },
   'db-y-raise': {
@@ -909,7 +914,7 @@ const RAISES: Record<string, Move> = {
     ],
     kit: b => [...chestBench(), ...bells(b, Y, 5)],
     cue: 'Use tiny weights. If your chest comes up off the bench, they are too heavy.',
-    tips: ['Slide your shoulder blades down your back', 'Keep your arms long, no bend at the elbow', 'You should feel it between and below your shoulder blades'],
+    tips: ['Keep your neck long and look at the floor', 'Keep your arms long, no bend at the elbow', 'You should feel it between and below your shoulder blades'],
     breathe: 'Breathe out as your arms lift into the Y, in as you lower them.',
   },
   'cable-y-raise': {
@@ -967,7 +972,7 @@ const RAISES: Record<string, Move> = {
     ],
     kit: (b, phase) => [...bench({ from: 14, to: -74 }).map(s => ({ ...s, bias: -30 })), ...bells(b, turning([Z, X, Z], phase), 5.5)],
     cue: 'Your arms stay level with the floor the whole way, as if sliding round the top of a table.',
-    tips: ['Keep the small bend in your elbows', 'Do not let the weights drop below the bench', 'You should feel it in your shoulders and across your chest'],
+    tips: ['Shoulder pinching? Make the circle smaller', 'Do not let the weights drop below the bench', 'You should feel it in your shoulders and across your chest'],
     breathe: 'Breathe in as you sweep out and past your head, out as you come back.',
   },
   'db-front-raise': {
@@ -1047,7 +1052,7 @@ const RAISES: Record<string, Move> = {
     ],
     kit: b => bells(b, Z, 5.5),
     cue: 'The turn in the middle is the point. Your elbows stay up at shoulder height while it happens.',
-    tips: ['Go slowly and use very light weights', 'Pause between each part', 'You should feel it deep in the back of your shoulders'],
+    tips: ['Go slowly and use very light weights', 'Elbows never above your shoulders; stop lower if it pinches', 'You should feel it deep in the back of your shoulders'],
     breathe: 'Breathe out as you lift, turn and push up, in on the way back down.',
   },
 };
@@ -1107,7 +1112,7 @@ const SPINS: Record<string, Move> = {
         ...SOFT, arms: { r: pinned(-52), l: ON_HIP },
       },
       {
-        say: 'Keep your elbow against your side and swing your hand out, like opening a door. Come back slowly. Then swap sides.',
+        say: 'Keep your elbow on your side and swing your hand out like a door, as far as it goes without your chest turning. Come back slowly. Then swap sides.',
         ...SOFT, arms: { r: pinned(44), l: ON_HIP },
       },
     ],
@@ -1124,13 +1129,13 @@ const SPINS: Record<string, Move> = {
         ...SOFT, arms: { r: pinned(44), l: ON_HIP },
       },
       {
-        say: 'Keep your elbow against your side and pull your hand in across your belly. Let it back out slowly. Then swap sides.',
+        say: 'Keep your elbow against your side and pull your hand in across your belly. Let it back slowly, only as far out as feels easy in your shoulder. Then swap sides.',
         ...SOFT, arms: { r: pinned(-52), l: ON_HIP },
       },
     ],
     kit: b => cableTo(b.armR, 20, 113, 78, Y),
     cue: 'Your forearm swings like a gate and your elbow is the gatepost. Nothing else moves.',
-    tips: ['Keep your wrist straight', 'Do not turn your chest towards the machine', 'You should feel it in the front of your shoulder'],
+    tips: ['Use a light weight and keep your wrist straight', 'Do not turn your chest towards the machine', 'You should feel it in the front of your shoulder'],
     breathe: 'Breathe out as you pull your hand in, in as you let it back out.',
   },
   'db-external-rotation': {
@@ -1141,8 +1146,8 @@ const SPINS: Record<string, Move> = {
         ...ON_SIDE, arms: { r: { upper: [-86, 6], lower: [6, 62] }, l: HEADREST },
       },
       {
-        say: 'Keep your elbow on your ribs and turn your forearm up until it points at the ceiling. Lower slowly. Then change sides.',
-        ...ON_SIDE, arms: { r: { upper: [-86, 6], lower: [176, 20] }, l: HEADREST },
+        say: 'Keep your elbow on your ribs and turn your forearm up, past level, until it is about half-way to pointing at the ceiling. Lower slowly. Then change sides.',
+        ...ON_SIDE, arms: { r: { upper: [-86, 6], lower: [174, 42] }, l: HEADREST },
       },
     ],
     kit: b => oneBell(b.armR, X, 5.5),
@@ -1384,7 +1389,7 @@ const CORE: Record<string, Move> = {
     view: [38, 14],
     steps: [
       {
-        say: 'Wedge one end of a bar in a corner or a floor holder. Lift the other end to shoulder height in both hands, arms long, feet wide.',
+        say: 'Wedge one end of a bar in a corner or a floor holder. Bend your knees, back flat, and lift the other end to shoulder height in both hands, arms long, feet wide.',
         hips: [-4, 90], lean: 4, curl: -4, legs: turnedFeet(0), arms: both([50, 141, 0], 3, [0, -0.4, 1], [0, -0.4, 1]),
       },
       {
@@ -1408,7 +1413,7 @@ const CORE: Record<string, Move> = {
     view: 24,
     steps: [
       {
-        say: 'Sit with your back on the pad and your feet behind the rollers. Hold the handles beside your head, elbows bent.',
+        say: 'Set the seat so the handles are beside your ears. Sit with your back on the pad and your feet behind the rollers. Hold the handles, elbows bent.',
         ...byHead({ hips: [0, 54.5], lean: -4, legs: { to: [40, 14, 12], bend: [0.6, 1, 0.1] } }, [7, -6, 21]),
       },
       byHead({ hips: [0, 54.5], lean: 1, curl: 29, nod: 5, legs: { to: [40, 14, 12], bend: [0.6, 1, 0.1] } }, [7, -6, 21]),
@@ -1559,7 +1564,7 @@ const CORE: Record<string, Move> = {
     ],
     kit: (b, phase) => kettlebell(b.armR.c, turning([RACKED, LOCKED, [-0.7, -0.5, 0.5], [-0.75, -0.5, 0.4]], phase), 8.5, X),
     cue: 'The bell stays straight above your shoulder all the time. If your arm tips, you have gone too far.',
-    tips: ['Keep the leg under the bell straight', 'Fold at your hip with a long, flat back', 'You should feel your waist and the back of your thigh'],
+    tips: ['Keep the leg under the bell straight', 'Fold at your hip with a long, flat back', 'Learn it with an empty hand first'],
     breathe: 'Breathe in as you fold down, out as you push back up to standing.',
     arrows: ['hands', 'hips'],
   },
@@ -1572,7 +1577,7 @@ const CORE: Record<string, Move> = {
       },
       {
         say: 'Lift it past one ear, close to your head.',
-        ...SOFT, lean: 0, arms: both([2, 162, 25], 5.5, [-0.4, -0.7, 1], [1, 0.5, -0.4], X),
+        ...SOFT, lean: 0, arms: both([0, 160, 19], 5.5, [-0.4, -0.7, 1], [1, 0.3, -0.4], X),
       },
       {
         say: 'Take it round behind your head, letting the bell drop towards your neck, elbows up.',
@@ -1582,12 +1587,12 @@ const CORE: Record<string, Move> = {
       { ...SOFT, lean: 0, arms: both([-10, 165, -19], 5.5, [0.7, 0.7, 0.2], [-0.1, 0.2, 1], unit([1, 0, 1])) },
       {
         say: 'Carry on past the other ear and back to your chest. That is one circle. Then go round the other way.',
-        ...SOFT, lean: 0, arms: both([2, 162, -25], 5.5, [1, 0.5, -0.4], [-0.4, -0.7, 1], X),
+        ...SOFT, lean: 0, arms: both([0, 160, -19], 5.5, [1, 0.3, -0.4], [-0.4, -0.7, 1], X),
       },
     ],
     loop: 'round',
     kit: (b, phase) => {
-      const h = turning([[0, 1, 0], [0, 0.45, 1], [-0.5, -0.8, 0], [-0.5, -0.3, -0.7], [0, 0.45, -1]], phase);
+      const h = turning([[0, 1, 0], [-0.5, 1, 0.45], [-0.5, -0.8, 0], [-0.6, 0.1, -0.6], [-0.5, 1, -0.45]], phase);
       return kettlebell(b.grip, h, 8, sub(b.armR.c, b.armL.c));
     },
     cue: 'The bell circles your head. Your head and ribs do not move out of its way.',

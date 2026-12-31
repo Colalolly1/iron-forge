@@ -133,7 +133,7 @@ function curl(o: Said & {
   /** Forearm out from the elbow: less brings the hands in. */
   out?: number; from?: number; top?: number; open?: boolean; upper?: [Angles, Angles]; view?: Move['view']; kit: NonNullable<Move['kit']>;
 }): Move {
-  const { out = 4, from = 20, top = 142, upper = [[3, 4], [8, 4]] } = o;
+  const { out = 4, from = 13, top = 142, upper = [[9, 4], [10, 4]] } = o;
   return {
     ...words(o),
     view: o.view ?? 46,
@@ -151,9 +151,9 @@ const fatGrips = (b: Body, c: V3): Solid[] =>
 // ─── Curls on a cable or a band ─────────────────────────────────────────────
 
 /** The two cable columns of a crossover, one each side of the figure. */
-const sideTowers = (out: number, high: number, tall = 205): Solid[] => [1, -1].flatMap(s => [
-  post([0, 2, out * s], [0, tall, out * s], 3, -4), post([-16, 2.4, out * s], [16, 2.4, out * s], 2.2, -4),
-  disc([0, high, out * s - 4 * s], X, 4.5, 3, 1),
+const sideTowers = (out: number, high: number, tall = 205, x = 0): Solid[] => [1, -1].flatMap(s => [
+  post([x, 2, out * s], [x, tall, out * s], 3, -4), post([x - 16, 2.4, out * s], [x + 16, 2.4, out * s], 2.2, -4),
+  disc([x, high, out * s - 4 * s], X, 4.5, 3, 1),
 ]);
 
 /** A band from under each foot to each hand, one loop. */
@@ -170,7 +170,7 @@ const underFeet = (b: Body): Solid[] => {
 /** A bench tilted up behind the figure, and the figure sat back on it. */
 const lean = (tilt: number): Pick<Pose, 'hips' | 'lean' | 'curl' | 'nod' | 'legs'> => {
   const h = sat(tilt);
-  return { hips: h, lean: tilt - 90, curl: 0, nod: tilt < 80 ? 10 : 0, legs: { to: foot(h[0] + 46, 17), bend: [0.5, 1, 0.2] } };
+  return { hips: h, lean: tilt - 90, curl: 0, nod: 0, legs: { to: foot(h[0] + 46, 17), bend: [0.5, 1, 0.2] } };
 };
 
 /** Sat at a preacher bench: upper arms on a pad that slopes down and away. */
@@ -239,21 +239,21 @@ const HIGH = 56;
 
 /** Elbows at the sides, forearms go from chest height down to straight. */
 function pushdown(o: Said & {
-  out?: number; outs?: [number, number]; from?: number; end?: number; one?: boolean; open?: boolean; view?: Move['view'];
+  out?: number; outs?: [number, number]; from?: number; end?: number; one?: boolean; open?: boolean; ends?: Angles; view?: Move['view'];
   kit: NonNullable<Move['kit']>;
 }): Move {
   const { from = 116, end = 10, view = -28 } = o;
   const [a, b] = o.outs ?? [o.out ?? -1, o.out ?? -1];
   const base = { hips: [-2, 91.5] as [number, number], lean: 9, curl: -5, nod: -2, legs: feet(-1, 10) };
-  const arm = (lower: Angles): Pair => {
-    const work: Limb = { upper: [2, 3], lower, open: o.open };
+  const arm = (lower: Angles, upper: Angles = [2, 3]): Pair => {
+    const work: Limb = { upper, lower, open: o.open };
     return o.one ? { r: work, l: onHip } : work;
   };
   return {
     ...words(o), view,
     steps: [
       { say: o.say[0], ...base, arms: arm([from, a]) },
-      { say: o.say[1], ...base, arms: arm([end, b]) },
+      { say: o.say[1], ...base, arms: arm([end, b], o.ends) },
     ],
     kit: o.kit,
   };
@@ -413,23 +413,30 @@ function squeezer(c: Chain, t: number): Solid[] {
   const f = forearm(c);
   const u = square(Y, f, Y);
   const p = (far: number, high: number, near = 0): V3 => at(c.c, [f, far], [u, high], [Z, near]);
-  const gap = 10.5 - 6 * t;
-  const top = p(4.5 + gap / 2 - 1, 11, 3);
+  // The near handle lies across the base of the palm; the fingers bring the far one to it.
+  const far = 10.6 - 6.8 * t;
+  const top = p(0.6 + far / 2, 12.5, 3);
   return [
-    wire([p(3, 0), p(6.5, 0.4)], 3.4, 2),
+    // Palm, then each finger from its knuckle to behind the far handle.
+    wire([p(0.4, -0.2), p(3.4, -0.2)], 4.3, 5),
+    ...[3.1, 0.9, -1.3, -3.4].flatMap(h => [
+      wire([p(4.4, h), p(far + 1.4, h, 0.4)], 1.15, 6),
+      wire([p(far + 1.7, h, 1), p(far + 1.5, h, 3.6), p(far - 1.8, h, 4.6)], 1.15, 12),
+    ]),
     disc(top, Z, 2.6, 3, 9),
-    rod(top, p(2.5, 3, 3), 0.9, 8), rod(top, p(2.5 + gap, 3, 3), 0.9, 8),
-    rod(p(2.5, 5, 3), p(2, -7, 3), 1.6, 9), rod(p(2.5 + gap, 5, 3), p(3 + gap, -7, 3), 1.6, 9),
-    ...[3, 0.4, -2.2, -4.8].map(h => wire([p(5, h, -1), p(5.5 + gap, h, 0), p(5.4 + gap, h, 4), p(3.4 + gap, h, 5.2)], 1.15, 12)),
+    rod(top, p(0.8, 5.4, 3), 0.9, 8), rod(top, p(far, 5.4, 3), 0.9, 8),
+    post(p(0.8, 6, 3), p(0.2, -8, 3), 1.5, 9), post(p(far, 6, 3), p(far + 0.8 - 1.4 * t, -8, 3), 1.5, 9),
+    // The thumb comes round the near handle and points along the first finger.
+    wire([p(-2.4, 1.2, 3), p(-0.6, 3.6, 4), p(3.6, 5.3, 4.4)], 1.5, 13),
   ];
 }
 
 // One arm each, for the curls that take turns.
-const HANG: Limb = { upper: [3, 4], lower: [22, 6] };
-const UP: Limb = { upper: [8, 4], lower: [142, 6] };
+const HANG: Limb = { upper: [9, 5], lower: [14, 6] };
+const UP: Limb = { upper: [10, 5], lower: [142, 6] };
 const HAMMER: Limb = { upper: [1, 6], lower: [8, 5] };
 const ACROSS: Limb = { upper: [10, 3], lower: [132, -50] };
-const BAR = (raise: number): Limb => ({ upper: [3 + raise / 28, 4], lower: [raise, 4] });
+const BAR = (raise: number): Limb => ({ upper: [9, 4], lower: [raise, 4] });
 
 /** Chest down on a raised bench, feet on the floor behind. */
 const PRONE: Pick<Pose, 'hips' | 'lean' | 'curl' | 'nod' | 'legs'> = {
@@ -479,14 +486,14 @@ export const ARMS: Record<string, Move> = {
     kit: b => straightBar(inPalms(b)),
   }),
   'ez-curl': curl({
-    out: -10, view: 56,
+    out: -4, view: 56, upper: [[9, 0], [10, 0]],
     say: [
       'Hold the EZ bar (the one with bends) on the slopes either side of its middle. Stand tall, arms straight, palms forward and tipped slightly in.',
       'Bend your elbows to bring the bar up in front of your shoulders, wrists straight. Then lower it slowly until your arms are straight.',
     ],
     cue: 'The slopes are there to save your wrists. Let your hands tilt with them, and keep your elbows by your sides.',
     breathe: 'Breathe out as you bring the bar up, in as you lower it.',
-    tips: ['Elbows stay by your sides, not sliding forward', 'Do not lean back to get the bar moving', 'You should feel it in the front of your upper arms'],
+    tips: ['Bend your knees, back flat, to pick the bar up and put it down', 'Do not lean back to get the bar moving', 'You should feel it in the front of your upper arms'],
     kit: b => curlBar(b, 1),
   }),
   'fat-grip-curl': curl({
@@ -500,6 +507,7 @@ export const ARMS: Record<string, Move> = {
     kit: b => [...straightBar(inPalms(b), { half: 68, plate: 13 }), ...fatGrips(b, inPalms(b))],
   }),
   'reverse-curl': curl({
+    from: 17, upper: [[12, 4], [13, 4]],
     top: 126, open: true,
     say: [
       'Stand tall holding the bar at shoulder width, palms facing your thighs, thumbs towards each other. Arms straight, elbows by your sides.',
@@ -511,7 +519,7 @@ export const ARMS: Record<string, Move> = {
     kit: b => { const h = holding(b, -1); return [...h.fingers, ...straightBar(h.bar, { half: 68, plate: 12 })]; },
   }),
   'ez-reverse-curl': curl({
-    top: 126, out: -10, view: 56,
+    top: 126, out: -4, view: 56, from: 17, upper: [[12, 0], [13, 0]],
     say: [
       'Hold the EZ bar (the one with bends) on the slopes either side of its middle, palms facing your thighs. Stand tall, arms straight.',
       'Bend your elbows to bring the bar up to chest height, backs of your hands facing up. Then lower it slowly until your arms are straight.',
@@ -522,7 +530,7 @@ export const ARMS: Record<string, Move> = {
     kit: b => curlBar(b, -1, { plate: 11 }, 2.4),
   }),
   'db-reverse-curl': curl({
-    top: 126, out: 5, from: 24,
+    top: 126, out: 5, from: 14,
     say: [
       'Stand tall with a dumbbell in each hand in front of your thighs, palms facing your legs. Arms straight, elbows by your sides.',
       'Bend your elbows to bring both up to chest height, backs of your hands facing the ceiling. Then lower slowly until your arms are straight.',
@@ -533,7 +541,7 @@ export const ARMS: Record<string, Move> = {
     kit: b => bells(b, 0, 6),
   }),
   'db-curl': curl({
-    out: 6, from: 22,
+    out: 6, from: 14,
     say: [
       'Stand tall with a dumbbell in each hand, feet hip width apart. Arms straight, palms forward, elbows tucked in by your sides.',
       'Bend both elbows to bring the dumbbells up to your shoulders, palms facing you. Then lower slowly until your arms are straight.',
@@ -611,7 +619,7 @@ export const ARMS: Record<string, Move> = {
     }),
     view: 38,
     steps: [
-      { say: 'Stand tall holding the bar at shoulder width, palms forward, arms straight. Rest the bar against your thighs.', ...stand, arms: { to: [11.5, 85, 20], bend: [-1, -0.1, 0.15] } },
+      { say: 'Stand tall holding the bar at shoulder width, palms forward, arms straight. Rest the bar against your thighs.', ...stand, arms: { to: [11.5, 83.4, 20], bend: [-1, -0.1, 0.15] } },
       { say: 'Pull your elbows back and slide the bar up your body to the bottom of your chest. Then slide it slowly back down to your thighs.', ...stand, arms: { to: [12.5, 119, 20], bend: [-1, -0.1, 0.15] } },
     ],
     kit: b => straightBar(inPalms(b, 1, 1), { half: 74, plate: 10 }),
@@ -624,14 +632,14 @@ export const ARMS: Record<string, Move> = {
     }),
     view: 34,
     steps: [
-      { say: 'Stand a dumbbell on its end, then lift it with both palms flat under its top end, fingers pointing forward. Stand tall, elbows by your sides.', ...stand, arms: { upper: [4, 2], lower: [38, -30], open: true, fingers: [92, 4] } },
+      { say: 'Stand a light dumbbell on its end on a bench, then lift it with both palms flat under its top end, fingers forward. Stand tall, elbows by your sides.', ...stand, arms: { upper: [4, 2], lower: [38, -30], open: true, fingers: [92, 4] } },
       { say: 'Bend your elbows to bring it up to your upper chest, palms still facing the ceiling. Then lower it slowly back to hip height.', ...stand, arms: { upper: [8, 2], lower: [122, -30], open: true, fingers: [92, 4] } },
     ],
     // Its top end rests on the palms, the handle hangs between them.
     kit: b => dumbbell(at(b.grip, [X, 6], [Y, -4.5]), Y, 7.5),
   },
   'kb-curl': curl({
-    out: 6, from: 20, top: 138,
+    out: 6, from: 14, top: 138,
     say: [
       'Stand tall with a kettlebell in each hand, holding the middle of each handle, palms forward. Arms straight, elbows by your sides.',
       'Bend your elbows to bring both up to your shoulders, the weights hanging below your hands. Then lower slowly until your arms are straight.',
@@ -655,9 +663,9 @@ export const ARMS: Record<string, Move> = {
     view: 46,
     loop: 'round',
     steps: [
-      { say: 'Stand tall holding the bar at shoulder width, palms forward, arms straight, elbows by your sides.', ...stand, arms: BAR(20) },
+      { say: 'Stand tall holding the bar at shoulder width, palms forward, arms straight, elbows by your sides.', ...stand, arms: BAR(14) },
       { say: 'First seven: bend your elbows only until your forearms are level with the floor, then lower all the way.', ...stand, arms: BAR(90) },
-      { ...stand, arms: BAR(20) },
+      { ...stand, arms: BAR(14) },
       { ...stand, arms: BAR(90) },
       { say: 'Next seven: go from that halfway point up to your shoulders, then back down to halfway.', ...stand, arms: BAR(142) },
       { ...stand, arms: BAR(90) },
@@ -668,7 +676,7 @@ export const ARMS: Record<string, Move> = {
 
   // ─── Cable and band curls
   'cable-curl': curl({
-    from: 24, view: 34,
+    from: 14, view: 34,
     say: [
       'Set the cable to its lowest position and clip on a straight bar. Face it, take a step back, and hold the bar palms up, arms straight.',
       'Bend your elbows to bring the bar up to your chest. Then lower it slowly until your arms are straight again.',
@@ -679,7 +687,7 @@ export const ARMS: Record<string, Move> = {
     kit: b => { const c = inPalms(b); return [...machine(68, 14, c), ...handleBar(c, 27)]; },
   }),
   'cable-reverse-curl': curl({
-    from: 24, top: 124, view: 34,
+    from: 17, upper: [[12, 4], [13, 4]], top: 124, view: 34,
     say: [
       'Set the cable to its lowest position with a straight bar. Face it, a step back, and hold the bar at shoulder width, palms down, arms straight.',
       'Bend your elbows to bring the bar up to chest height, backs of your hands facing up. Then lower it slowly until your arms are straight.',
@@ -690,7 +698,7 @@ export const ARMS: Record<string, Move> = {
     kit: b => { const c = inPalms(b, -1, 2.4); return [...machine(68, 14, c), ...handleBar(c, 24)]; },
   }),
   'cable-hammer-curl': curl({
-    out: -20, from: 26, top: 138, view: 34,
+    out: -10, from: 18, top: 138, view: 34, upper: [[13, -6], [12, -2]],
     say: [
       'Clip a rope to the cable at its lowest position. Face it, take a step back, and hold one end in each hand, palms facing each other.',
       'Bend your elbows to bring the rope up to your shoulders, thumbs on top. Then lower it slowly until your arms are straight.',
@@ -711,8 +719,8 @@ export const ARMS: Record<string, Move> = {
     }),
     view: 34,
     steps: [
-      { say: 'Set the cable to its lowest position with a single handle. Face it, a step back. Hold it palm up, arm straight, other hand on your hip.', ...stand, arms: { r: { upper: [3, 4], lower: [24, 2] }, l: onHip } },
-      { say: 'Bend your elbow to bring the handle up to your shoulder. Then lower it slowly until your arm is straight.', ...stand, arms: { r: { upper: [8, 4], lower: [140, 2] }, l: onHip } },
+      { say: 'Set the cable to its lowest position with a single handle. Face it, a step back. Hold it palm up, arm straight, other hand on your hip.', ...stand, arms: { r: { upper: [9, 4], lower: [14, 2] }, l: onHip } },
+      { say: 'Bend your elbow to bring the handle up to your shoulder. Then lower it slowly until your arm is straight.', ...stand, arms: { r: { upper: [10, 4], lower: [140, 2] }, l: onHip } },
     ],
     kit: b => {
       return oneHandle(b.armR, 68, 14, 16);
@@ -727,7 +735,7 @@ export const ARMS: Record<string, Move> = {
     view: 28,
     steps: [
       {
-        say: 'Set the cable low and take the handle in one hand, palm forward. Turn your back to it and step forward until your arm is pulled behind you.',
+        say: 'Set the cable low, take the handle in one hand, palm forward. Turn your back to it and step forward, other foot first, until your arm is pulled behind you.',
         hips: [-1, 90], lean: 10, curl: -5, nod: -3, arms: { r: { upper: [-26, 5], lower: [-22, 5] }, l: onHip }, legs: split(14, -26),
       },
       {
@@ -768,7 +776,7 @@ export const ARMS: Record<string, Move> = {
     ...words({
       cue: 'Your upper arms stay on the floor, so you cannot swing. If they lift, use less weight.',
       breathe: 'Breathe out as you bring the bar up, in as you lower it.',
-      tips: ['Lie far enough back that the cable is always tight', 'Elbows stay tight against your sides', 'You should feel it in the front of your upper arms'],
+      tips: ['Lie far enough back that the cable is always tight', 'To finish, let the bar down to your thighs, then sit up', 'You should feel it in the front of your upper arms'],
     }),
     view: [24, 20],
     steps: [
@@ -777,14 +785,14 @@ export const ARMS: Record<string, Move> = {
         hips: [0, 10], lean: -90, arms: { upper: [90, 6], lower: [112, 3] }, legs: { to: [80, 9, 17], bend: [0, 1, 0.1], toes: [168, 12] },
       },
       {
-        say: 'Bend your elbows to bring the bar up and over towards your shoulders. Then lower it slowly until your arms are straight.',
+        say: 'Bend your elbows to bring the bar up and over towards your shoulders. Then lower it slowly until it almost touches your thighs.',
         hips: [0, 10], lean: -90, arms: { upper: [90, 6], lower: [206, 3] }, legs: { to: [80, 9, 17], bend: [0, 1, 0.1], toes: [168, 12] },
       },
     ],
     kit: b => { const c = inPalms(b); return [...machine(120, 18, c, 0, 130), ...handleBar(c, 28)]; },
   },
   'band-curl': curl({
-    out: 5, from: 22, top: 138,
+    out: 5, from: 14, top: 138,
     say: [
       'Stand on the middle of a long band with both feet and hold an end in each hand, palms forward. Arms straight, elbows by your sides.',
       'Bend your elbows to pull both hands up to your shoulders. Then lower them slowly until your arms are straight.',
@@ -797,7 +805,7 @@ export const ARMS: Record<string, Move> = {
   'band-hammer-curl': curl({
     out: 5, from: 14, top: 134, view: 34,
     say: [
-      'Stand on the middle of a long band with both feet. Hold an end in each hand at your sides, palms facing in, thumbs up.',
+      'Stand on the middle of a long band with both feet. Hold an end in each hand at your sides, palms facing in, thumbs forward.',
       'Bend your elbows to pull both hands up to your shoulders, thumbs on top. Then lower them slowly until your arms are straight.',
     ],
     cue: 'Palms face each other the whole way, as if holding two hammers. Elbows stay by your sides.',
@@ -831,7 +839,7 @@ export const ARMS: Record<string, Move> = {
       { say: 'Set the back of a bench a bit more than halfway up and lie back on it. Let your arms hang straight down, a dumbbell in each hand, palms forward.', ...lean(60), arms: { upper: [-3, 6], lower: [2, 5] } },
       { say: 'Bend your elbows to bring both up towards your shoulders, upper arms still hanging. Then lower slowly until your arms are straight.', ...lean(60), arms: { upper: [2, 6], lower: [130, 5] } },
     ],
-    kit: b => [...tiltBench(60, { wide: 24 }), ...bells(b)],
+    kit: b => [...tiltBench(60, { wide: 24, back: 88 }), ...bells(b)],
   },
   'incline-hammer-curl': {
     ...words({
@@ -844,7 +852,7 @@ export const ARMS: Record<string, Move> = {
       { say: 'Set the back of a bench a bit more than halfway up and lie back on it. Let your arms hang straight down, palms facing each other.', ...lean(60), arms: { upper: [-3, 6], lower: [2, 5] } },
       { say: 'Bend your elbows to bring both up towards your shoulders, thumbs on top. Then lower slowly until your arms are straight.', ...lean(60), arms: { upper: [2, 6], lower: [126, 5] } },
     ],
-    kit: b => [...tiltBench(60, { wide: 24 }), ...bells(b, 90)],
+    kit: b => [...tiltBench(60, { wide: 24, back: 88 }), ...bells(b, 90)],
   },
   'spider-curl': {
     ...words({
@@ -868,7 +876,7 @@ export const ARMS: Record<string, Move> = {
     view: [48, 12],
     steps: [
       {
-        say: 'Sit on a bench, feet wide. Lean forward, back flat, and rest the back of one upper arm on your inner thigh, that arm hanging straight.',
+        say: 'Sit on a bench, feet wide, dumbbell in one hand. Lean over, back flat, and rest the back of that upper arm on your inner thigh, arm straight, palm forward.',
         ...CONCENTRATE, arms: { l: { upper: [0, -5], lower: [6, -6] }, r: ON_KNEE },
       },
       {
@@ -950,6 +958,7 @@ export const ARMS: Record<string, Move> = {
 
   // ─── Pushdowns
   'tricep-pushdown': pushdown({
+    view: 31,
     say: [
       'Set the cable to its highest position with a straight bar. Stand close, lean forward slightly, and hold it at chest height, palms down.',
       'Push the bar down to your thighs until your arms are straight. Then let it rise slowly until your hands are back at chest height.',
@@ -971,7 +980,7 @@ export const ARMS: Record<string, Move> = {
     kit: b => { const h = holding(b, 1); return [...h.fingers, ...machine(HIGH, 192, h.bar, 0, 205), ...handleBar(h.bar, 21)]; },
   }),
   'v-bar-pushdown': pushdown({
-    out: -17, end: 14, view: 52,
+    outs: [-17, -8], end: 12, ends: [6, -2], view: 52,
     say: [
       'Clip a V-shaped bar to the cable at its highest position. Stand close and hold one side in each hand at chest height, palms down and tipped in.',
       'Push down in front of your thighs until your arms are straight. Then let it rise slowly until your hands are back at chest height.',
@@ -1016,7 +1025,7 @@ export const ARMS: Record<string, Move> = {
   }),
   'band-pushdown': pushdown({
     say: [
-      'Hang a band over a high bar, or trap it in the top of a closed door. Hold an end in each hand at chest height, elbows by your sides.',
+      'Hang a band over a high bar, or knot it and shut the knot behind the top of a door. Hold an end in each hand at chest height, elbows by your sides.',
       'Push both hands down to your thighs until your arms are straight. Then let the band pull them back up slowly to chest height.',
     ],
     cue: 'The band should already be tight with your hands at chest height. If it is slack, hold it higher up.',
@@ -1040,7 +1049,7 @@ export const ARMS: Record<string, Move> = {
     view: [72, 8],
     steps: [
       {
-        say: 'Set two facing cables to the top, no handles. Stand midway and hold the left one in your right hand, the right one in your left, at your chest.',
+        say: 'Set two facing cables to the top, no handles. Stand midway, a step behind them. Hold the left one in your right hand, the right in your left, at your chest.',
         ...stand, lean: 5, arms: { upper: [14, 24], lower: [142, -50] },
       },
       {
@@ -1049,9 +1058,9 @@ export const ARMS: Record<string, Move> = {
       },
     ],
     kit: b => [
-      ...sideTowers(96, 188),
+      ...sideTowers(96, 188, 205, 30),
       ...[b.armR, b.armL].flatMap(c => {
-        const p: V3 = [0, 188, -92 * Math.sign(c.a[2])];
+        const p: V3 = [30, 188, -92 * Math.sign(c.a[2])];
         return [wire([p, at(c.c, [unit(sub(p, c.c)), 6])]), ball(at(c.c, [unit(sub(p, c.c)), 5]), 2.2)];
       }),
     ],
@@ -1059,7 +1068,7 @@ export const ARMS: Record<string, Move> = {
 
   // ─── Overhead extensions
   'overhead-tricep-ext': overhead({
-    out: -14, body: { ...FORWARD, legs: split(14, -22) }, start: 296, end: 166, upper: 166,
+    out: -6, view: 44, body: { ...FORWARD, legs: split(14, -22) }, start: 296, end: 166, upper: 166,
     say: [
       'Set the cable low with a straight bar. Turn your back to it, one foot forward, and hold the bar behind your head, elbows pointing up.',
       'Straighten your arms to push the bar up overhead. Then bend your elbows to lower it slowly behind your head until you feel a stretch.',
@@ -1067,7 +1076,7 @@ export const ARMS: Record<string, Move> = {
     cue: 'Your upper arms stay beside your ears. Only your forearms move.',
     breathe: 'Breathe out as you push the bar up, in as you lower it.',
     tips: ['To start, lift the bar to your forehead, then turn round', 'Ribs down, do not arch your lower back', 'You should feel it in the backs of your upper arms'],
-    kit: b => { const c = b.grip; return [...machine(-62, 16, c, 0, 150), ...handleBar(c, 21)]; },
+    kit: b => { const c = b.grip; return [...machine(-62, 16, c, 0, 150), ...handleBar(c, 24)]; },
   }),
   'overhead-rope-ext': overhead({
     out: -20, outs: [-20, 4], start: 258, end: 134, upper: 128, view: 16,
@@ -1088,13 +1097,13 @@ export const ARMS: Record<string, Move> = {
   'french-press': overhead({
     out: -4, view: 42,
     say: [
-      'Stand tall with a barbell held straight up overhead, palms forward, hands just inside shoulder width.',
+      'Take a light bar off a rack (a stand with hooks) at shoulder height, hands just inside shoulder width, palms forward. Press it up until your arms are straight.',
       'Bend your elbows to lower the bar slowly behind your head until you feel a stretch. Then push it back up until your arms are straight.',
     ],
     flip: true,
     cue: 'Keep your elbows pointing up and close to your head. They will want to spread apart.',
     breathe: 'Breathe in as you lower the bar, out as you push it up.',
-    tips: ['To start, press it up from your shoulders. Finish the same way', 'Ribs down, do not arch your lower back', 'You should feel it in the backs of your upper arms'],
+    tips: ['To finish, lower it to your shoulders, then back to the rack', 'Ribs down, do not arch your lower back', 'You should feel it in the backs of your upper arms'],
     kit: b => straightBar(b.grip, { half: 62, plate: 11 }),
   }),
   'overhead-ez-ext': overhead({
@@ -1116,7 +1125,7 @@ export const ARMS: Record<string, Move> = {
     ],
     cue: 'Keep your elbows pointing up and close in, not spreading out to the sides.',
     breathe: 'Breathe in as you lower the dumbbell, out as you push it up.',
-    tips: ['Hook your thumbs round the handle so it cannot slip', 'To start, rest it on one shoulder, then push it up', 'You should feel it in the backs of your upper arms'],
+    tips: ['Hook your thumbs round the handle so it cannot slip', 'Start and finish with it resting on one shoulder', 'You should feel it in the backs of your upper arms'],
     kit: b => [...UPRIGHT_BENCH, ...dumbbell(at(b.grip, [Y, -6]), Y, 7.5)],
   }),
   'single-arm-db-ext': overhead({
@@ -1133,7 +1142,7 @@ export const ARMS: Record<string, Move> = {
   'single-arm-cable-overhead-ext': overhead({
     out: -4, one: onHip, body: { ...FORWARD, legs: split(14, -22) }, start: 294, end: 168, upper: 168,
     say: [
-      'Set the cable low with a single handle. Turn your back to it, one foot forward, and hold it behind your head, palm in, elbow pointing up.',
+      'Set the cable low with one handle. Lift it to your shoulder, turn your back to the machine, one foot forward, then point your elbow up, hand behind your head.',
       'Straighten your arm until your hand is above your head. Then bend your elbow to lower it slowly until you feel a stretch.',
     ],
     cue: 'Your upper arm stays beside your ear from start to finish. Only your forearm moves.',
@@ -1145,32 +1154,32 @@ export const ARMS: Record<string, Move> = {
     ...words({
       cue: 'Think of drawing a sword from behind your back: up and out to the side, in line with the cable.',
       breathe: 'Breathe out as you straighten your arm, in as you bend it.',
-      tips: ['Your elbow stays where it is, only the forearm moves', 'Finish all of one side, then swap arms', 'You should feel it in the back of your upper arm'],
+      tips: ['Pass the handle over your other shoulder with your free hand', 'Finish all of one side, then swap arms', 'You should feel it in the back of your upper arm'],
     }),
     view: [-62, 10],
     steps: [
       {
-        say: 'Set the cable low and turn your back to it. Hold the handle behind your neck by your opposite shoulder, elbow pointing up and out.',
-        ...stand, lean: 6, legs: split(12, -16), arms: { r: { upper: [170, 36], lower: [297, -50] }, l: onHip },
+        say: 'Set the cable low with one handle. Turn your back to it and stand so it is behind your other shoulder. Hold the handle behind your neck, elbow pointing up and out.',
+        ...stand, lean: 6, legs: split(12, -16), arms: { r: { upper: [170, 36], lower: [297, -64] }, l: onHip },
       },
       {
-        say: 'Straighten your arm up and out to the side in one long diagonal line. Then bend your elbow and let it come back slowly.',
+        say: 'Straighten your arm up and out to the side in one long diagonal line, upper arm still. Then bend your elbow and let it come back slowly.',
         ...stand, lean: 6, legs: split(12, -16), arms: { r: { upper: [170, 36], lower: [172, 36] }, l: onHip },
       },
     ],
     kit: b => oneHandle(b.armR, -58, 30, -44, 0, 150),
   },
   'band-overhead-tricep-ext': overhead({
-    out: -20, body: { ...FORWARD, legs: split(14, -30) }, start: 296, end: 170, upper: 170, view: -24,
+    out: -20, body: { ...FORWARD, legs: { r: { to: foot(-24, 9), bend: [1, 0.2, 0.1] }, l: { to: foot(14, 9), bend: [1, 0.2, 0.1] } } }, start: 296, end: 170, upper: 170, view: -24,
     say: [
-      'Stand on one end of a long band with your back foot. Hold the other end behind your head in both hands, elbows pointing up.',
+      'Stand on one end of a long band, under the middle of your back foot, heel down. Hold the other end behind your head in both hands, elbows pointing up.',
       'Push your hands up until your arms are straight. Then bend your elbows to let them come down slowly behind your head.',
     ],
     cue: 'Your elbows stay up beside your ears. Do not let the band drag them down.',
     breathe: 'Breathe out as you push your hands up, in as they come down.',
     tips: ['Keep your back foot firmly on the band so it cannot slip', 'Ribs down, do not arch your lower back', 'You should feel it in the backs of your upper arms'],
     kit: b => {
-      const f = mix3(b.legR.c, b.legR.tip, 0.92);
+      const f = mix3(b.legR.c, b.legR.tip, 0.45);
       // It lies against the back once the arms are up.
       const back = at(b.chest, [b.top[1], -12]);
       const over = b.grip[0] < back[0] ? [] : [back];
@@ -1189,7 +1198,7 @@ export const ARMS: Record<string, Move> = {
     view: [12, 8],
     steps: [
       {
-        say: 'Put one knee and the hand on that side on a bench, back flat. Lift your other elbow level with your back, the dumbbell hanging down.',
+        say: 'Put one knee and the hand on that side on a bench, back flat. Take a light dumbbell in your other hand, palm in, and lift that elbow level with your back.',
         ...ON_BENCH, arms: { r: { upper: [-80, 3], lower: [6, 2] }, l: ON_BENCH_HAND },
       },
       {
@@ -1208,7 +1217,7 @@ export const ARMS: Record<string, Move> = {
     view: [10, 8],
     steps: [
       {
-        say: 'Hold a handle on a cable set at knee height. Bend forward, back flat, free hand on your front thigh, elbow lifted up by your side.',
+        say: 'Set a cable at knee height with one handle. Face it, step back, other foot in front. Lean over, back flat, free hand on that thigh, working elbow up by your side.',
         ...BENT, arms: { r: { upper: [-72, 3], lower: [22, 2] }, l: { to: [13, 60, 10], bend: [-1, 0.2, 0.6] } },
       },
       {
@@ -1271,7 +1280,7 @@ export const ARMS: Record<string, Move> = {
   'cable-wrist-curl': wrists({
     from: 44, to: 140, pose: ON_THIGHS,
     say: [
-      'Sit facing a cable set to its lowest position. Forearms flat on your thighs, palms up, let the bar pull your knuckles down.',
+      'Put a bench by a cable at its lowest position with a straight bar. Sit facing it, forearms on your thighs, palms up. Let the bar pull your knuckles down.',
       'Curl your knuckles up towards you as far as they will go. Then let the cable pull them down slowly.',
     ],
     cue: 'Sit far enough back that the cable stays tight even with your hands down.',
@@ -1348,23 +1357,23 @@ export const ARMS: Record<string, Move> = {
     ...words({
       cue: 'Hold with your fingertips and thumb only. Do not hook your fingers under the edge.',
       breathe: 'Keep breathing steadily while you hold. Do not hold your breath.',
-      tips: ['Put them down as soon as they start to slip', 'Keep your toes clear in case one drops', 'You should feel it in your thumbs, fingers and forearms'],
+      tips: ['Start with the smallest plates you have', 'Keep your toes clear in case one drops', 'You should feel it in your thumbs, fingers and forearms'],
     }),
     view: [32, 10],
     steps: [
       {
-        say: 'Stand two plates together by each foot, smooth sides out. Bend your knees, back flat, and pinch the tops: thumb inside, fingers outside.',
-        hips: [-24, 52], lean: 52, curl: -6, nod: -14, legs: { to: foot(-2, 10), bend: [1, 0.6, 0.15] }, arms: { to: [4, 36, 26], bend: [-1, 0, 0.5], open: true, fingers: [2, 0] },
+        say: 'Stand two small plates on edge by each foot, smooth sides out. Bend your knees, back flat, and pinch each pair together: thumb inside, fingers outside.',
+        hips: [-20, 44], lean: 50, curl: -6, nod: -14, legs: { to: foot(-2, 10), bend: [1, 0.6, 0.15] }, arms: { to: [4, 28, 24], bend: [-1, 0, 0.5], open: true, fingers: [2, 0] },
       },
       {
-        say: 'Squeeze hard and stand up tall, arms straight. Hold as long as you can, then bend your knees to put them down gently.',
-        hips: [0, 92], lean: 1, curl: -5, legs: { to: foot(-2, 10), bend: [1, 0.6, 0.15] }, arms: { to: [2, 85, 26], bend: [-1, 0, 0.5], open: true, fingers: [2, 0] },
+        say: 'Squeeze hard and stand up tall, arms straight. Hold until they start to slip, then bend your knees and put them down gently.',
+        hips: [0, 92], lean: 1, curl: -5, legs: { to: foot(-2, 10), bend: [1, 0.6, 0.15] }, arms: { to: [2, 82.8, 24], bend: [-1, 0, 0.5], open: true, fingers: [2, 0] },
       },
     ],
     kit: b => [b.armR, b.armL].flatMap(c => {
       const s = Math.sign(c.a[2]);
-      const m: V3 = [c.c[0], c.c[1] - 20, c.c[2] - 2.5 * s];
-      return [disc(at(m, [Z, 1.7]), Z, 16, 3, s > 0 ? 0 : -1), disc(at(m, [Z, -1.7]), Z, 16, 3, s > 0 ? -1 : 0)];
+      const m: V3 = [c.c[0], c.c[1] - 16, c.c[2] - 2.5 * s];
+      return [disc(at(m, [Z, 1.7]), Z, 12, 3, s > 0 ? 0 : -1), disc(at(m, [Z, -1.7]), Z, 12, 3, s > 0 ? -1 : 0)];
     }),
   },
   gripper: {
@@ -1374,7 +1383,7 @@ export const ARMS: Record<string, Move> = {
       tips: ['Take twice as long to open as to squeeze', 'Finish all of one side, then swap hands', 'You should feel it in your fingers and the inside of your forearm'],
     }),
     view: [24, 10],
-    close: { on: 'hands', within: 21 },
+    close: { on: 'hands', within: 16 },
     arrows: [],
     steps: [
       { say: 'Sit tall, elbow by your side. Rest one handle against the base of your thumb and wrap your four fingers round the other.', ...SIT, arms: { l: GRIP, r: REST } },

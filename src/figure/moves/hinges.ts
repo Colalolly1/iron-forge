@@ -99,6 +99,12 @@ const TALL: Legs = { shin: 1, thigh: -2 };
 const SOFT: Legs = { shin: 5, thigh: -9 };
 const HALF: Legs = { shin: 2, thigh: -21 };
 const BACK: Legs = { shin: -2, thigh: -31 };
+/**
+ * Between the knees and the hips, on the way up from the floor or back to it.
+ * The knees are nearly straight before the chest comes up: going straight from
+ * the one to the other, they would slide back under the bar and push it off the thighs.
+ */
+const PAST = { shin: 0, thigh: -20, lean: 38 };
 
 // Near side-on, so the back is one line, but far enough round that the near
 // plate stays off the shins.
@@ -124,6 +130,10 @@ const hooks = ([x, y]: XY, phase: number, tall = 150): Solid[] => (phase < 1 ? b
   post([x + 8, 0, 50 * s], [x + 8, tall, 50 * s], 2.6, -80), post([x - 14, 2.4, 50 * s], [x + 26, 2.4, 50 * s], 2.2, -80),
   rod([x + 8, y - 3, 50 * s], [x - 3, y - 3, 50 * s], 1.6, -70), rod([x - 3, y - 3, 50 * s], [x - 3, y + 2, 50 * s], 1.6, -70),
 ]) : []);
+/** The same rack there all the time, with a safety bar each side at `safe`, back as far as `to`, for a bar that can't be dropped. */
+const cage = (hook: XY, safe: number, to: number, tall = 165): Solid[] => [
+  ...hooks(hook, 0, tall), ...both(s => [post([hook[0] + 8, safe, 50 * s], [to, safe, 50 * s], 1.8)]),
+];
 
 // ─── A bar on the upper back ────────────────────────────────────────────────
 
@@ -199,18 +209,21 @@ export const HINGES: Record<string, Move> = {
     const pull = { shin: 0, thigh: -40, y: 52 };
     const rest: V3 = [touching(set, 22, 1.4), 22, 0];
     return {
-      view: PULL, line: 'back', arrows: ['hips', 'hands'], loop: 'round', rep: 2,
+      view: PULL, line: 'back', arrows: ['hips', 'hands'], loop: 'round', rep: 3,
       steps: [
-        { ...bent({ shin: 0, thigh: -1 }), arms: { upper: [4, 3], lower: [8, 2] }, say: 'Stand with the middle of your feet under the bar. Full-size plates put it halfway up your shins. If yours are smaller, rest them on blocks.' },
+        { ...bent({ shin: 0, thigh: -1 }), arms: { upper: [4, 3], lower: [8, 2] }, say: 'Stand with your feet hip-width apart, the bar over the middle of them. Full-size plates hold it halfway up your shins. Smaller plates? Rest them on blocks.' },
+        bent({ ...PAST, thigh: -26, x: 10 }),
         bent(set, 'Push your hips back and bend down. Grip just outside your legs, palms facing you. Bring your shins to the bar. Chest up, back flat, arms straight.'),
         bent(pull, 'Push the floor away. Your hips and shoulders rise at the same speed and the bar slides up your shins.'),
+        bent(PAST),
         bent(TALL, 'Once it passes your knees, push your hips forward and stand tall, without leaning back.'),
-        bent(pull, 'To lower it, push your hips back first and let the bar slide down your thighs to your knees.'),
+        bent(PAST, 'To lower it, push your hips back first and let the bar slide down your thighs to your knees.'),
+        bent(pull),
         bent(set, 'Then bend your knees and set the bar on the floor. Get your back flat again before the next one.'),
       ],
-      kit: (b, phase) => barbell(phase < 1 ? rest : b.grip, { plate: 22, half: 82 }),
+      kit: (b, phase) => barbell(phase < 2 ? rest : b.grip, { plate: 22, half: 82 }),
       cue: 'Set your back flat before the bar moves, and keep it exactly like that until it is back on the floor.',
-      tips: ['Keep the bar touching your legs, up and down', 'Lower back curving or chest dropping? Stop and take weight off', 'You should feel it in your legs and backside, not your lower back'],
+      tips: ['Keep the bar touching your legs, up and down', 'Lower back curving or chest dropping? Stop and take weight off', 'Your legs and backside do the lifting. Your back holds firm and still'],
       breathe: 'Big breath in before you lift, and hold it. Let it out once you are standing.',
     };
   })(),
@@ -219,6 +232,7 @@ export const HINGES: Record<string, Move> = {
     steps: [
       bent({ shin: 20, thigh: -82, x: 5, y: 22, hands: 32 }, 'Stand in the middle of the frame, feet hip-width apart. Sit down to the handles at your sides, chest up, arms straight, back flat.'),
       bent({ shin: 7, thigh: -44, x: 6, y: 50, hands: 32 }, 'Push the floor away with your whole foot. Your hips and chest come up at the same speed.'),
+      bent({ ...PAST, shin: 6, thigh: -24, x: 5, hands: 32 }),
       bent({ ...TALL, x: 3, hands: 32 }, 'Stand tall with the handles by your thighs. Then push your hips back, bend your knees and set it down flat.'),
     ],
     kit: b => trapBar(b.grip, 22),
@@ -231,6 +245,7 @@ export const HINGES: Record<string, Move> = {
     steps: [
       bent({ shin: 17, thigh: -78, high: 8, y: 22 }, 'Stand on a low, solid platform, bar on the floor over your feet. Sink your hips lower than usual to reach it, back flat.'),
       bent({ shin: 0, thigh: -42, high: 8, y: 60 }, 'Push down through the platform and drag the bar up your shins. Hips and shoulders rise together.'),
+      bent({ ...PAST, high: 8 }),
       bent({ ...TALL, high: 8 }, 'Stand tall on the platform. Then hips back, bar down your legs, all the way to the floor.'),
     ],
     kit: b => [step(6, 8, 46, 62), ...bar(22)(b)],
@@ -241,8 +256,9 @@ export const HINGES: Record<string, Move> = {
   'rack-pull': {
     view: PULL, line: 'back', arrows: ['hips', 'hands'],
     steps: [
-      bent({ shin: 2, thigh: -36, y: 46 }, 'Set the pins, the steel bars across the rack, so the bar rests just below your knees. Stand close, grip outside your legs, hips back, back flat.'),
-      bent(TALL, 'Push your hips forward to stand tall, bar sliding up your thighs. Then hips back and lower it quietly onto the pins.'),
+      bent({ shin: 3, thigh: -50, y: 46 }, 'Set the pins, the steel bars across the rack, so the bar rests just below your knees. Stand close, grip outside your legs. Knees bent, hips back, back flat.'),
+      bent(PAST, 'Push your feet into the floor and start to bring your hips forward. The bar slides up your thighs.'),
+      bent(TALL, 'Push your hips right through and stand tall. Then hips back and lower it quietly onto the pins.'),
     ],
     kit: b => [
       ...[1, -1].flatMap(s => [
@@ -260,6 +276,7 @@ export const HINGES: Record<string, Move> = {
     steps: [
       bent({ shin: 16, thigh: -78, y: 22, hands: 42 }, 'Hold the bar very wide, hands near the plates, palms facing you. Hips lower than for a normal deadlift, shins to the bar, back flat.'),
       bent({ shin: 1, thigh: -48, y: 52, hands: 42 }, 'Push the floor away and drag the bar up your shins. Your chest and hips rise together.'),
+      bent({ ...PAST, hands: 42 }),
       bent({ ...TALL, hands: 42 }, 'Stand tall: with hands this wide the bar ends up at the crease of your hips. Then hips back and lower it to the floor.'),
     ],
     kit: bar(22),
@@ -272,7 +289,8 @@ export const HINGES: Record<string, Move> = {
     steps: [
       bent({ shin: 12, thigh: -72, y: 22 }, 'Set up as for a normal deadlift: bar over the middle of your feet, shins touching it, hips above your knees, back flat.'),
       bent({ shin: 3, thigh: -56, y: 39 }, 'Pull the bar to just below your knees and stop dead. Hold it still for two seconds, shoulders over the bar.'),
-      bent(TALL, 'Without dropping or jerking, carry on up until you stand tall. Then lower it to the floor in one go.'),
+      bent(PAST, 'Without dropping or jerking, carry on up. Push your hips forward and keep the bar against your thighs.'),
+      bent(TALL, 'Stand tall, without leaning back. Then lower it to the floor in one go.'),
     ],
     kit: bar(22),
     cue: 'Nothing moves in the pause. If your hips rise or your back rounds while you wait, it is too heavy.',
@@ -283,7 +301,8 @@ export const HINGES: Record<string, Move> = {
     view: PULL, line: 'back', arrows: ['hips', 'hands'],
     steps: [
       bent({ shin: 6, thigh: -62, y: 36 }, 'Rest the plates on two equal, solid blocks so the bar starts a hand\'s width below your knees. Grip just outside your legs, back flat, arms straight.'),
-      bent(TALL, 'Push the floor away and stand tall, the bar brushing your legs. Then hips back and set it down on the blocks.'),
+      bent({ ...PAST, lean: 33 }, 'Push the floor away. Your legs straighten and your hips start to come forward, the bar brushing your thighs.'),
+      bent(TALL, 'Stand tall. Then hips back, let the bar slide down your legs and set it down on the blocks.'),
     ],
     kit: b => [...[1, -1].map(s => step(8, 14, 44, 24, 70 * s, -6)), ...bar(22)(b)],
     cue: 'Start from a dead stop each time. Don\'t bounce the plates off the blocks.',
@@ -306,7 +325,8 @@ export const HINGES: Record<string, Move> = {
     view: [60, 11], arrows: ['hands'],
     steps: [
       sumo([-26, 53], 4, 24, 4.5, 'Feet wide, toes turned out, kettlebell on the floor between your ankles. Grip it with both hands inside your knees, back flat.'),
-      sumo([-1, 87], 13, 78, 4.5, 'Push the floor away, knees out over your toes, and stand tall. Then hips back and down until it touches the floor.'),
+      sumo([-18, 74], 8, 54, 4.5, 'Push the floor away with your knees out over your toes. Your arms just hang and the kettlebell comes straight up.'),
+      sumo([-1, 87], 13, 78, 4.5, 'Push your hips forward and stand tall. Then hips back and down until it touches the floor.'),
     ],
     kit: b => kettlebell(b.grip, [0, -1, 0], 9.5),
     cue: 'Your arms are just ropes. The lift comes from your legs and your backside.',
@@ -317,7 +337,8 @@ export const HINGES: Record<string, Move> = {
     view: [34, 9], line: 'back', arrows: ['hips'],
     steps: [
       bent({ shin: 8, thigh: -76, x: 5, y: 24, hands: 4.5, stance: 14 }, 'Stand with the kettlebell on the floor between your feet. Push your hips back and take the handle in both hands, back flat.'),
-      bent({ ...TALL, x: 14, hands: 4.5, stance: 14 }, 'Push your feet down and your hips forward to stand tall. Then hips back again until it touches the floor between your feet.'),
+      bent({ ...PAST, thigh: -24, x: 12, hands: 4.5, stance: 14 }, 'Push your feet into the floor. Your legs straighten and your hips start to come forward, back still flat.'),
+      bent({ ...TALL, x: 14, hands: 4.5, stance: 14 }, 'Push your hips forward to stand tall. Then hips back again until it touches the floor between your feet.'),
     ],
     kit: b => kettlebell(b.grip, [0, -1, 0], 9.5),
     cue: 'Push your hips back towards the wall behind you, rather than squatting straight down.',
@@ -332,23 +353,25 @@ export const HINGES: Record<string, Move> = {
     return {
       view: HINGE, line: 'back', arrows: ['hips', 'hands'], loop: 'round', rep: 2,
       steps: [
-        walked(bent({ ...SOFT, y: 79 }, 'Set the hooks of a rack so the bar waits level with the middle of your thighs. Stand close and grip just outside your legs, palms facing you.')),
+        walked(bent({ ...SOFT, y: 79 }, 'Set the hooks of a rack, the tall frame that holds the bar, level with the middle of your thighs. Stand close and grip just outside your legs, palms facing you.')),
         bent(SOFT, 'Stand up with it and take two small steps back. Feet hip-width apart, chest up. Bend your knees a little and keep that small bend.'),
-        bent(half, 'Push your hips straight back, as if shutting a car door with your backside. The bar slides down your thighs.'),
-        bent({ ...BACK, lean: 78 }, 'Stop just below your knees. Stop sooner if the backs of your thighs pull tight or your lower back starts to curve.'),
-        bent(half, 'Push your hips forward to come up. Your back stays flat and the bar slides back up your legs.'),
+        bent(half, 'Push your hips straight back, as if shutting a car door with your backside. Arms stay straight and the bar slides down your thighs.'),
+        bent({ ...BACK, lean: 78 }, 'Stop just below your knees, eyes on the floor ahead. Stop sooner if the backs of your thighs pull tight or your lower back starts to curve.'),
+        bent(half, 'Press your whole foot into the floor and push your hips forward to come up. Your back stays flat and the bar slides back up your legs.'),
         bent(SOFT, 'Stand tall, without leaning back. When the set is done, walk in until the bar meets the posts and lower it onto the hooks.'),
       ],
       kit: (b, phase) => [...hooks(from, phase, 128), ...bar(14, { half: 80 })(b)],
       cue: 'Your hips go back, not down. Your back stays as flat as a table and your shins stay upright.',
-      tips: ['Film yourself from the side: your back should match the dashed line', 'Start with an empty bar until it feels easy', 'You should feel a stretch in the backs of your thighs, not your back'],
+      tips: ['Film yourself from the side: your back should match the dashed line', 'Start with an empty bar. Stuck low? Bend your knees and put it down', 'You should feel a stretch in the backs of your thighs, not your back'],
       breathe: 'Big breath in at the top. Hold it on the way down, and let it out as you stand up.',
     };
   })(),
   'db-rdl': {
-    view: HINGE, line: 'back', arrows: ['hips', 'hands'], rep: 1,
+    view: HINGE, line: 'back', arrows: ['hips', 'hands'], rep: 3,
     steps: [
-      bent({ shin: 20, thigh: -90, x: 20, y: 8, hands: 18 }, 'Stand close behind the dumbbells. Push your hips back, bend your knees and take hold of them, chest up, back flat.'),
+      bent({ shin: 20, thigh: -90, x: 20, y: 8, hands: 18 }, 'Take the dumbbells from a rack if you can. From the floor, stand close behind them, hips back, knees bent, chest up, back flat.'),
+      bent({ shin: 0, thigh: -44, y: 46, hands: 18, r: 6 }),
+      bent({ ...PAST, hands: 18, r: 6 }),
       bent({ ...SOFT, hands: 18, r: 6 }, 'Stand up tall with them in front of your thighs, palms facing your legs. From here on, keep only a small bend in your knees.'),
       bent({ ...HALF, lean: 42, hands: 18, r: 6 }, 'Push your hips straight back, shins upright. The dumbbells slide down your thighs and your back stays flat.'),
       bent({ ...BACK, lean: 77, hands: 18, r: 6 }, 'Stop with the dumbbells just below your knees, backs of your thighs tight. Then push your hips forward to stand up.'),
@@ -359,9 +382,11 @@ export const HINGES: Record<string, Move> = {
     breathe: 'Breathe in as the dumbbells go down, out as you stand up.',
   },
   'deficit-rdl': {
-    view: HINGE, line: 'back', arrows: ['hips', 'hands'], rep: 1,
+    view: HINGE, line: 'back', arrows: ['hips', 'hands'], rep: 3,
     steps: [
       bent({ shin: 17, thigh: -80, high: 12, y: 22 }, 'Stand on a low, solid platform, bar on the floor over your feet. Bend your knees and grip it as for a deadlift, chest up, back flat.'),
+      bent({ shin: 0, thigh: -42, high: 12, y: 64 }),
+      bent({ ...PAST, high: 12 }),
       bent({ ...SOFT, high: 12 }, 'Stand up tall with it, bar against your thighs. From here on, keep only a small bend in your knees.'),
       bent({ ...HALF, high: 12, lean: 46 }, 'Push your hips straight back and slide the bar down your thighs, back flat.'),
       bent({ shin: -1, thigh: -41, high: 12, y: 42 }, 'Carry on to the middle of your shins, where the platform gives the plates room. Then push your hips forward to stand up.'),
@@ -396,9 +421,10 @@ export const HINGES: Record<string, Move> = {
     breathe: 'Breathe in as your hips go back, out as you stand up.',
   },
   'trap-bar-rdl': {
-    view: [-34, 8], line: 'back', arrows: ['hips', 'hands'], rep: 1,
+    view: [-34, 8], line: 'back', arrows: ['hips', 'hands'], rep: 2,
     steps: [
       bent({ shin: 20, thigh: -84, x: 5, y: 20, hands: 32 }, 'Stand in the middle of the frame, feet hip-width apart. Bend your knees and take the handles at your sides, chest up, back flat.'),
+      bent({ ...PAST, thigh: -28, x: 4, hands: 32 }),
       bent({ ...SOFT, x: 3, hands: 32 }, 'Stand up tall with it, handles by your thighs. From here on, keep only a small bend in your knees.'),
       bent({ ...HALF, x: 4, lean: 40, hands: 32 }, 'Push your hips straight back and let the handles travel straight down beside your legs.'),
       bent({ ...BACK, x: 5, lean: 76, hands: 32 }, 'Stop when the handles are just below your knees, back flat. Then push your hips forward to stand up.'),
@@ -409,9 +435,10 @@ export const HINGES: Record<string, Move> = {
     breathe: 'Breathe in as you lower the frame, out as you stand up.',
   },
   'kb-rdl': {
-    view: [8, 8], line: 'back', arrows: ['hips', 'hands'], rep: 1,
+    view: [8, 8], line: 'back', arrows: ['hips', 'hands'], rep: 2,
     steps: [
       bent({ shin: 10, thigh: -78, x: 12, y: 24, hands: 4.5 }, 'Stand with the kettlebell on the floor between your feet. Bend your knees and take the handle in both hands, chest up, back flat.'),
+      bent({ ...PAST, thigh: -32, x: 13, hands: 4.5 }),
       bent({ ...SOFT, x: 14, hands: 4.5 }, 'Stand up tall with it in front of your thighs, arms straight. From here on, keep only a small bend in your knees.'),
       bent({ ...HALF, x: 13, lean: 42, hands: 4.5 }, 'Push your hips straight back. The kettlebell travels down close to your thighs and your back stays flat.'),
       bent({ ...BACK, x: 12, lean: 75, hands: 4.5 }, 'Stop with the kettlebell in front of your shins, not on the floor. Then push your hips forward to stand up.'),
@@ -438,7 +465,7 @@ export const HINGES: Record<string, Move> = {
     view: HINGE, line: 'back', arrows: ['feet'],
     steps: ([[SOFT, 3, 8, 'Stand on one leg with its knee slightly bent. Hold one dumbbell in the opposite hand, in front of your thigh.'],
       [HALF, 42, 7, 'Tip forward from the hip like a seesaw: as your chest goes down, your free leg goes straight back.'],
-      [{ shin: 2, thigh: -22 }, 82, 6, 'Stop when your back and leg are nearly level with the floor. Pull up with the standing leg. Finish the set, then swap.'],
+      [{ shin: 2, thigh: -22 }, 82, 6, 'Stop when your back and leg are nearly level with the floor, or sooner if your thigh pulls tight. Push your hips forward to stand. Finish the set, then swap.'],
     ] as [Legs, number, number, string][]).map(([l, lean, x, say], i) => {
       const s = bent({ ...l, lean, x, hands: 16 });
       return {
@@ -463,7 +490,7 @@ export const HINGES: Record<string, Move> = {
         walked(bent({ ...top, y: 79 }, 'Set the hooks of a rack so the bar waits level with the middle of your thighs. Stand close and grip just outside your legs, palms facing you.')),
         bent(top, 'Stand up with it and take two small steps back, feet hip-width apart. Legs nearly straight, knees just off locked, and they stay that way.'),
         bent(half, 'Bend forward from your hips with a flat back, backside moving back. The bar stays close to your legs.'),
-        bent({ shin: -9, thigh: -16, x: 8.5, y: 41 }, 'Go down to about the middle of your shins. Stop sooner if your legs pull tight or your lower back starts to curve.'),
+        bent({ shin: -9, thigh: -16, x: 8.5, y: 41 }, 'Go down until your back is nearly level with the floor, bar just below your knees. Stop sooner if your legs pull tight or your lower back starts to curve.'),
         bent(half, 'Lift your chest and push your hips forward to come up, legs still nearly straight.'),
         bent(top, 'Stand tall. When the set is done, walk in until the bar meets the posts and lower it onto the hooks.'),
       ],
@@ -478,7 +505,7 @@ export const HINGES: Record<string, Move> = {
     const pose = (l: Legs, lean: number, say: string): Step => ({
       say, hips: hipsOver(l), ...strong(lean), arms: backArms(lean), legs: { to: foot(0, 15) },
     });
-    const start = pose({ shin: 10, thigh: -14 }, 7, 'Set the hooks of a rack just below shoulder height. Duck under so the bar lies across your upper back, not your neck. Hands wide, elbows down.');
+    const start = pose({ shin: 10, thigh: -14 }, 7, 'Set the hooks of a rack just below shoulder height, safety bars just below your lowest point. Duck under, bar across your upper back, not your neck. Hands wide.');
     const n = onBack(solve(walked(start, 15)));
     return {
       view: OVER, line: 'back', arrows: ['hips'], loop: 'round', rep: 2,
@@ -486,28 +513,40 @@ export const HINGES: Record<string, Move> = {
         walked(start, 15),
         pose(SOFT, 4, 'Stand up to lift it off and take two small steps back. Feet shoulder-width apart, knees slightly bent.'),
         pose(HALF, 42, 'Push your hips straight back and let your chest come down in front of you. Back flat, elbows down.'),
-        pose({ shin: -2, thigh: -33 }, 76, 'Stop when your back is nearly level with the floor. Stop sooner if your thighs pull tight or your lower back starts to curve.'),
+        pose({ shin: -2, thigh: -33 }, 76, 'Stop when your back is nearly level with the floor. Stop sooner if your thighs pull tight or your lower back starts to curve. Stuck? Rest the bar on the safety bars.'),
         pose(HALF, 42, 'Push your hips forward to come up, chest and hips rising together.'),
         pose(SOFT, 4, 'Stand tall. When the set is done, walk in until the bar meets the posts, then bend your knees to set it on the hooks.'),
       ],
-      kit: (b, phase) => [...hooks([n[0], n[1]], phase, 165), ...barbell(onBack(b), { plate: 13, half: 78 })],
+      kit: b => [...cage([n[0], n[1]], 102, n[0] - 48), ...barbell(onBack(b), { plate: 13, half: 78 })],
       cue: 'It is a bow, not a squat. Your hips go back and your knees keep the same small bend.',
-      tips: ['Start with an empty bar and stay light', 'Pull the bar into your back so it can\'t roll', 'You should feel it in the backs of your thighs, not your lower back'],
+      tips: ['Bow without the bar first, to see how low the safety bars go', 'Start with an empty bar. Pull it into your back so it can\'t roll', 'You should feel it in the backs of your thighs, not your lower back'],
       breathe: 'Big breath in at the top. Hold it as you bow, and let it out as you stand up.',
     };
   })(),
-  'seated-good-morning': {
-    view: OVER, line: 'back', arrows: ['chest'],
-    steps: ([[4, 'Put a flat bench in a rack, hooks at shoulder height as you sit. Sit at the front, feet wide and flat, bar across your upper back, chest up.'],
-      [58, 'Bow forward from your hips with your back flat, chest coming down between your knees. Then sit back up tall.'],
-    ] as [number, string][]).map(([lean, say]) => ({
-      say, hips: [0, 54], ...strong(lean), arms: backArms(lean), legs: { to: foot(38, 34), toes: [90, 30], bend: [0.6, 1, 0.8] },
-    })),
-    kit: b => [...bench({ from: 14, to: -70 }), ...barbell(onBack(b), { plate: 13, half: 78 })],
-    cue: 'Bend at the hips, not the waist. Your backside stays put on the bench.',
-    tips: ['Start with an empty bar, far lighter than standing', 'Stop before your lower back starts to curve', 'You should feel your lower back holding you flat'],
-    breathe: 'Breathe in as you bow forward, out as you sit back up.',
-  },
+  'seated-good-morning': ((): Move => {
+    const wide: Limb = { to: foot(38, 34), toes: [90, 30], bend: [0.6, 1, 0.8] };
+    const sit = (lean: number, say: string): Step => ({ say, hips: [0, 54], ...strong(lean), arms: backArms(lean), legs: wide });
+    const under: Step = {
+      say: 'Set a rack\'s hooks just below shoulder height, safety bars just below your lowest point, and a flat bench behind you. Take the bar on your upper back and step back.',
+      hips: hipsOver({ shin: 10, thigh: -14 }), ...strong(7), arms: backArms(7), legs: {},
+    };
+    // Far enough in front that the bow, sitting, stays clear of the hooks.
+    const start = walked(under, 15, 64);
+    const n = onBack(solve(start));
+    return {
+      view: OVER, line: 'back', arrows: ['chest'], rep: 2,
+      steps: [
+        start,
+        { hips: [34, 87], ...strong(8), arms: backArms(8), legs: wide },
+        sit(4, 'Sit down at the front of the bench, feet wide and flat, bar across your upper back, not your neck. Chest up, back flat.'),
+        sit(58, 'Bow forward from your hips with your back flat, chest coming down between your knees. Stop before your lower back curves, then sit back up tall.'),
+      ],
+      kit: b => [...cage([n[0], n[1]], 82, -18), ...bench({ from: 14, to: -70 }), ...barbell(onBack(b), { plate: 13, half: 78 })],
+      cue: 'Bend at the hips, not the waist. Your backside stays put on the bench.',
+      tips: ['Start with an empty bar, far lighter than standing', 'To finish, stand up, walk in and set the bar on the hooks', 'You should feel your lower back holding you flat'],
+      breathe: 'Breathe in as you bow forward, out as you sit back up.',
+    };
+  })(),
   'jefferson-curl': {
     view: HINGE, arrows: ['hands'],
     steps: [
@@ -516,11 +555,11 @@ export const HINGES: Record<string, Move> = {
       { hips: hipsOver({ shin: -1, thigh: -3, high: 34 }), lean: 8, curl: 62, nod: 30, arms: { upper: [0, 0], lower: [0, 0] }, legs: { to: foot(0, 9, 34) },
         say: 'Roll down slowly, one bone of your spine at a time: neck, then upper back, then lower back. Arms just hang.' },
       { hips: hipsOver({ shin: -5, thigh: -12, high: 34 }), lean: 68, curl: 78, nod: 22, arms: { upper: [-2, 0], lower: [-2, 0] }, legs: { to: foot(0, 9, 34) },
-        say: 'Let the weights hang past your toes, legs still straight. Then unroll from the bottom of your back up, head last.' },
+        say: 'Let the weights hang towards your toes, only as low as feels easy, legs straight. Then unroll from the bottom of your back up, head last.' },
     ],
     kit: b => [step(0, 34, 50, 52), ...twoDumbbells(b)],
     cue: 'This is the one lift where you round your back on purpose, so keep it very light and very slow.',
-    tips: ['Take about five seconds down and five up', 'Knees stay straight, weight in the middle of your feet', 'You should feel a gentle stretch all down your back and legs'],
+    tips: ['Take about five seconds down and five up', 'Skip it if your back hurts, and learn it with no weight first', 'You should feel a gentle stretch all down your back and legs'],
     breathe: 'Breathe out slowly as you roll down, in at the bottom, and out again as you unroll.',
   },
   'cable-pull-through': {
@@ -579,7 +618,7 @@ export const HINGES: Record<string, Move> = {
         view: [-24, 9], line: 'back', arrows: ['chest'],
         steps: chair(90, [0, 94], [
           'Lie face down with your hips just past the end of the pad and your ankles hooked under the rollers. Body level, arms crossed.',
-          'Lower your chest towards the floor by folding at the hips, back flat. Then lift until your body is one level line again.',
+          'Fold at the hips and lower your chest, back flat, until your legs pull tight. Then lift until your body is one level line again.',
         ]),
         kit: b => {
           const ankle = b.legR.c;
@@ -617,7 +656,7 @@ export const HINGES: Record<string, Move> = {
           ];
         },
         cue: 'Lift with your backside, not by arching your lower back. Level is high enough.',
-        tips: ['Don\'t let your legs swing, stop them at the bottom', 'Your chest and stomach stay flat on the pad', 'You should feel it in your backside and the tops of your legs'],
+        tips: ['Don\'t let your legs swing, stop them at the bottom', 'Your chest and stomach stay flat on the pad', 'You should feel it in your backside and the backs of your thighs'],
         breathe: 'Breathe out as you lift your legs, in as you lower them.',
       },
     };
@@ -697,7 +736,7 @@ export const HINGES: Record<string, Move> = {
       },
       'band-leg-curl': {
         view: [-22, 12], arrows: ['feet'],
-        steps: ([[-91, -78, 'Loop a band round something solid near the floor, then round both ankles. Lie face down, far enough away that it is tight.'],
+        steps: ([[-91, -78, 'Loop a band round something solid near the floor. Lie face down with your feet towards it, hook the band round both ankles and shuffle away until it is tight.'],
           [-196, -112, 'Curl your heels up towards your backside, hips pressed into the floor. Then let the band pull them back down slowly.'],
         ] as [number, number, string][]).map(([shin, toe, say]) => ({
           say, hips: [0, 11], lean: 90, curl: -5, nod: -4, arms: { to: [66, 5, 7], bend: [0, 0.2, 1], open: true, fingers: [90, -60] },
@@ -734,7 +773,7 @@ export const HINGES: Record<string, Move> = {
       ...both(s => [post([-38, 20.6, 23 * s], [-38, 2, 23 * s], 2.2, 2), post([-52, 2.4, 23 * s], [-24, 2.4, 23 * s], 2.2, 2)]),
     ],
     cue: 'Don\'t fold at the hips. Your body stays one straight plank from knees to head.',
-    tips: ['Squeeze your backside to keep your hips forward', 'Lower as slowly as you can', 'You should feel it in the backs of your thighs, near the knee'],
+    tips: ['Squeeze your backside to keep your hips forward', 'Very hard at first. Do three, and lean only as far as you can hold', 'You should feel it in the backs of your thighs, near the knee'],
     breathe: 'Breathe in as you lean forward, out as you push off and come back up.',
   },
   'glute-ham-raise': {
@@ -759,13 +798,13 @@ export const HINGES: Record<string, Move> = {
   'swiss-ball-leg-curl': {
     view: [18, 10], arrows: ['feet'],
     steps: ([[[0, 29], -109, [79, 60], 170, 'Lie on your back with your heels and calves on the ball, arms out on the floor. Lift your hips until your body is straight.'],
-      [[-10, 45], -133, [33, 59], 116, 'Bend your knees and roll the ball in with your heels, hips staying high. Then roll it slowly back out until your legs are straight.'],
+      [[-15, 47], -124, [45, 59], 116, 'Bend your knees and roll the ball in, hips rising until shoulders, hips and knees are in line. Then roll it slowly back out until your legs are straight.'],
     ] as [XY, number, XY, number, string][]).map(([hips, lean, ankle, toe, say]) => ({
-      say, hips, lean, nod: -lean - 90, arms: { to: [2, 5, 36], bend: [0, -0.3, 1], open: true, fingers: [90, 20] },
+      say, hips, lean, nod: -lean - 90, arms: { to: [-3, 5, 36], bend: [0, -0.3, 1], open: true, fingers: [90, 20] },
       legs: { to: [ankle[0], ankle[1], 8], bend: [-0.4, 1, 0], toes: [toe] },
     })),
     // The ball rolls half as far as the feet on top of it, and a little more as they come to its near side.
-    kit: (_, phase) => [ball([76 - 27 * phase, 27, 0], 27, -8)],
+    kit: (_, phase) => [ball([76 - 22 * phase, 27, 0], 27, -8)],
     cue: 'Your hips stay up the whole time. If they sag as the ball rolls in, do fewer.',
     tips: ['Press your arms into the floor to stop you wobbling', 'Roll the ball in a straight line', 'You should feel it in the backs of your thighs and your backside'],
     breathe: 'Breathe out as you roll the ball towards you, in as you roll it away.',
@@ -825,8 +864,8 @@ export const HINGES: Record<string, Move> = {
           legs: { to: [74, 8, 12], bend: [0, 1, 0.12], toes: [165, 8] },
         };
         return {
-          // From the feet's side: the big plates would hide the shins from behind.
-          view: [35, 13], arrows: ['hips'], rep: 1,
+          // From the feet's side, or the big plates hide the shins. From above, or the near one hides the body between the shoulders and the hips.
+          view: [35, 30], arrows: ['hips'], rep: 1,
           steps: [sat, ...thrust({ say: [
             'Bend your knees, feet flat and hip-width apart. Rest your shoulder blades on the edge of the bench and hold the bar still with both hands.',
             'Push through your heels until shoulders, hips and knees are level, shins upright. Squeeze, then lower slowly until you are almost on the floor.',
@@ -887,7 +926,7 @@ export const HINGES: Record<string, Move> = {
       'hip-thrust-machine': {
         view: VIEW, arrows: ['hips'],
         steps: thrust({ hands: 25, say: [
-          'Sit in with your shoulder blades against the back pad. Bring the padded bar or belt to the crease of your hips. Feet flat, hip-width apart.',
+          'Start light. Sit with your shoulder blades on the back pad. Fasten the belt, or bring the padded bar down, across the crease of your hips. Feet flat, hip-width apart.',
           'Push through your heels until your hips are level with your shoulders and knees. Squeeze, then lower without letting it drop.',
         ] }),
         kit: b => {
@@ -903,7 +942,7 @@ export const HINGES: Record<string, Move> = {
           ];
         },
         cue: 'Move your feet until your shins are upright at the top. Too far out and the backs of your thighs take over.',
-        tips: ['Chin tucked, back of your ribs on the pad', 'Pause at the top before you lower', 'You should feel it in your backside'],
+        tips: ['Chin tucked, back of your ribs on the pad', 'Safety levers? Push up to free them, and set them before you get out', 'You should feel it in your backside'],
         breathe: 'Breathe out as you push your hips up, in as you lower them.',
       },
       'smith-hip-thrust': {
@@ -917,7 +956,7 @@ export const HINGES: Record<string, Move> = {
           return [...benchAcross(), ...smithRails(3, 150).map(s => ({ ...s, bias: -80 })), ...barbell(c, { plate: 12, half: 82 }), disc(c, Z, 4.4, 30, 2)];
         },
         cue: 'Line the bench up so the bar sits in the crease of your hips, not on your stomach or thighs.',
-        tips: ['Set the safety stops just below your lowest point', 'Chin tucked, ribs down at the top', 'You should feel it in your backside'],
+        tips: ['Set the safety stops just below your lowest point', 'Stand the bench on a rubber mat so it can\'t slide back', 'You should feel it in your backside'],
         breathe: 'Breathe out as you push the bar up, in as you lower it.',
       },
       'b-stance-hip-thrust': {
@@ -972,7 +1011,7 @@ export const HINGES: Record<string, Move> = {
         breathe: 'Breathe out as you lift your hips, in as you lower them.',
       },
       'bb-glute-bridge': {
-        view: [35, 13], arrows: ['hips'],
+        view: [-32, 16], arrows: ['hips'],
         steps: bridge([
           'Sit down and roll a padded bar over your legs to the crease of your hips. Lie back, knees bent, feet flat, and hold it still.',
           'Push through your heels and lift the bar until you are straight from shoulders to knees. Squeeze, then lower slowly.',
@@ -1088,7 +1127,7 @@ export const HINGES: Record<string, Move> = {
       'machine-glute-kickback': {
         view: [-22, 9], line: 'back', arrows: ['feet'],
         steps: ([[52, -34, 'Set the pad so your chest rests on it as you lean forward. Hold the handles, one foot on the step, the other flat on the plate, knee bent.'],
-          [-26, -36, 'Push the plate back and up with your whole foot until your leg is nearly straight. Return slowly, then swap legs after the set.'],
+          [-26, -36, 'Push the plate back and up through your heel until your leg is nearly straight. Return slowly, then swap legs after the set.'],
         ] as [number, number, string][]).map(([thigh, shin, say]) => ({
           say, hips: [-14, 98], ...strong(52), arms: { to: [52, 108, 16], bend: [0.1, -1, 0.2] },
           legs: { r: { upper: [thigh, 1], lower: [shin, 1], toes: [shin + 90] }, l: { to: foot(0, 11, 10) } },
@@ -1109,7 +1148,7 @@ export const HINGES: Record<string, Move> = {
             post([-50, 2.4, -26], [54, 2.4, -26], 2.4, -20), post([44, 2.4, -26], [44, 2.4, 24], 2.4, -14),
           ];
         },
-        cue: 'Push through your heel and stop before your lower back starts to arch.',
+        cue: 'Stop before your lower back starts to arch. Going further is your back working, not your backside.',
         tips: ['Chest stays on the pad', 'Keep both hips facing down, don\'t twist open', 'You should feel it in your backside'],
         breathe: 'Breathe out as you push the plate back, in as you let it return.',
       },

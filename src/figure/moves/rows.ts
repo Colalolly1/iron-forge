@@ -39,14 +39,14 @@ const BACK = -3;
 /** A straight arm at an angle: 0 hangs, 90 points forward, 180 is overhead. */
 const reachAt = (h: XY, lean: number, raise: number, out: number, reach = LONG, up = 0): V3 => {
   const [x, y] = on(h, lean, 48.5 + up, reach);
-  const r = Math.sqrt(57.4 ** 2 - (out - 17.5) ** 2);
+  const r = Math.sqrt(57.95 ** 2 - (out - 17.5) ** 2);
   return [x + r * Math.sin(rad(raise)), y - r * Math.cos(rad(raise)), out];
 };
 
 /** A straight arm hanging from the shoulder; `dx` is how far in front of it the hand is. */
 const hang = (h: XY, lean: number, out: number, dx = 0, reach = LONG, up = 0): V3 => {
   const [x, y] = on(h, lean, 48.5 + up, reach);
-  return [x + dx, y - Math.sqrt(57.4 ** 2 - dx ** 2 - (out - 17.5) ** 2), out];
+  return [x + dx, y - Math.sqrt(57.95 ** 2 - dx ** 2 - (out - 17.5) ** 2), out];
 };
 
 /** Elbows going behind the body: `flare` 0.2 is close to the ribs, 1.5 well out to the side. */
@@ -122,7 +122,7 @@ const bentSteps = (o: Bent, say: Say): Move['steps'] => {
 /** Hips for reaching down to something at x, y with straight arms and this lean. */
 const hipsOver = (lean: number, x: number, y: number, out: number): XY => {
   const s = on([0, 0], lean, 48.5, LONG);
-  return [x - s[0], y + Math.sqrt(57.4 ** 2 - (out - 17.5) ** 2) - s[1]];
+  return [x - s[0], y + Math.sqrt(57.95 ** 2 - (out - 17.5) ** 2) - s[1]];
 };
 
 /** Standing tall with the bar on the thighs, on the same feet: how it comes off a rack. */
@@ -486,12 +486,12 @@ export const ROWS: Record<string, Move> = {
   'db-row': {
     view: [18, 12], line: 'back',
     steps: oneArmSteps({
-      lean: 80, hips: [0, 87], out: 20, touch: [17, 2, 20], flare: 0.2,
+      lean: 80, hips: [0, 87], out: 20, touch: [18, 8, 20], flare: 0.2,
       legs: { r: { to: foot(-8, 24), bend: [1, 0.2, 0.2] }, l: { upper: [22, 0], lower: [-90, 0], toes: [-80, 0] } },
       prop: { to: [50, 47, 15], bend: [-1, 0, 0.6], open: true, fingers: [90, 0] },
     }, [
       'Stand a dumbbell on the floor by a bench. Put one knee and the hand on that side on the bench, back flat and nearly level, then pick it up.',
-      'Pull the dumbbell up beside your waist, elbow close to your side. Lower it until your arm is straight. Finish the set, then swap sides.',
+      'Pull the dumbbell up beside your waist until your elbow is just above your back. Lower it until your arm is straight. Finish the set, then swap sides.',
     ]),
     kit: b => [...shift(bench({ from: 16, to: -72 }), [46, 0, -13]), ...dumbbell(b.armR.c, X)],
     cue: 'Pull towards your hip, not your armpit, and keep both shoulders facing the floor.',
@@ -516,10 +516,10 @@ export const ROWS: Record<string, Move> = {
   'kb-row': {
     view: [18, 8], line: 'back',
     steps: oneArmSteps({
-      ...split([-20, 78], 62, 21, -42), out: 21, touch: [15, 3, 21], flare: 0.2,
+      ...split([-20, 78], 62, 21, -42), out: 21, touch: [16, 8, 21], flare: 0.2,
     }, [
       'Step one foot forward, that hand on your front thigh. Bend your knees and lean over, back flat, to pick the kettlebell up off the floor. Let it hang.',
-      'Pull the kettlebell back towards your hip, elbow close to your side. Lower until your arm is long. Do all your reps, then swap sides.',
+      'Pull the kettlebell towards your hip until your elbow is just above your back. Lower until your arm is long. Do all your reps, then swap sides.',
     ]),
     kit: b => kettlebell(b.armR.c, [0, -1, 0], 9, X),
     cue: 'Your chest keeps facing the floor. Only your arm and shoulder blade move.',
@@ -529,14 +529,14 @@ export const ROWS: Record<string, Move> = {
   'single-arm-landmine-row': {
     view: [27, 9], line: 'back',
     steps: oneArmSteps({
-      ...split([-20, 78], 60, 21, -42, 9), out: 22, touch: [18, 3, 22], flare: 0.2,
+      ...split([-20, 78], 60, 21, -42, 9), out: 27, touch: [17, 8, 27], flare: 0.2,
     }, [
-      'Push one end of a bar into a corner or floor holder. Face away from it, bar by your side. Lean over, back flat, and lift it just behind the plates.',
-      'Pull the bar up beside your waist, elbow close to your side. Lower it until your arm is straight. Do all your reps, then swap sides.',
+      'Push one end of a bar into a corner or floor holder. Face away, bar by your side, far foot in front, free hand on that thigh. Back flat, hold it just behind the plates.',
+      'Pull the bar up beside your waist until your elbow is just above your back. Lower it until your arm is straight. Do all your reps, then swap sides.',
     ]),
-    kit: b => landmine([-132, 5, 22], b.armR.c, { gap: 36, r: 12, end: 11 }),
+    kit: b => landmine([-132, 5, 27], b.armR.c, { gap: 13, r: 9, end: 11 }),
     cue: 'The bar swings in a slight curve. Let it, and keep your shoulders square to the floor.',
-    tips: ['Far foot in front, free hand resting on that thigh', 'Keep your back flat and at the same angle', 'You should feel it in the side of your back, below the armpit'],
+    tips: ['Use small plates. Big ones hit your chest or arm', 'Keep your back flat and at the same angle', 'You should feel it in the side of your back, below the armpit'],
     breathe: 'Breathe out as you pull the bar up, and in as you lower it.',
   },
   'meadows-row': {
@@ -557,12 +557,12 @@ export const ROWS: Record<string, Move> = {
     const lean = 78;
     const base = { hips: h, lean, curl: ARCH, nod: -6, legs: { to: foot(0, 32), toes: [90, 22] as [number, number], bend: [1, 0.3, 0.7] as V3 } };
     const down: Limb = { to: [10, 21, 10], bend: behind(lean, 0.6) };
-    const up: Limb = { to: on(h, lean, 28, 5, 13), bend: behind(lean, 0.25) };
+    const up: Limb = { to: on(h, lean, 26, 11, 14), bend: behind(lean, 0.25) };
     return {
       view: [48, 10], line: 'back', loop: 'round',
       steps: [
         { ...base, say: 'Stand wide with two kettlebells on the floor between your feet. Sit your hips back, back flat, and take hold of both handles.', arms: { r: down, l: down } },
-        { ...base, say: 'Pull one kettlebell up to your ribs while you push the other one hard into the floor. Keep your chest facing down.', arms: { r: up, l: down } },
+        { ...base, say: 'Pull one kettlebell up to your ribs, elbow just above your back, while you push the other hard into the floor. Keep your chest facing down.', arms: { r: up, l: down } },
         { ...base, say: 'Set it down with control. Your hips and back stay exactly where they are.', arms: { r: down, l: down } },
         { ...base, say: 'Now row the other one the same way. Keep swapping sides, one pull each.', arms: { r: down, l: up } },
       ],
@@ -683,7 +683,7 @@ export const ROWS: Record<string, Move> = {
       view: [22, 8],
       steps: [
         { ...base, say: 'Set the pulley at waist height with a single handle. Take it in one hand, step back with the other foot in front, and let your arm reach out straight.', arms: { r: { to: reachAt(h, lean, 62, 15, 0), bend }, l: hip } },
-        { ...base, say: 'Pull the handle to the side of your waist, elbow sliding back past your ribs. Reach out again slowly, then swap sides after your reps.', arms: { r: { to: on(h, lean, 20, 5, 22), bend }, l: hip } },
+        { ...base, say: 'Pull the handle to the side of your waist until your elbow is just behind your back. Reach out again slowly, then swap sides after your reps.', arms: { r: { to: on(h, lean, 18, 10, 22), bend }, l: hip } },
       ],
       kit: b => [...tower(104, 92, 12, 150), ...stirrup(b.armR.c, [104, 92, 12], Y), wire([pulley(104, 92, 12, b.armR.c), at(b.armR.c, [unit(sub([104, 92, 12], b.armR.c)), 9])])],
       cue: 'Keep your shoulders and hips square to the machine. Do not turn to help the pull.',
@@ -875,7 +875,7 @@ export const ROWS: Record<string, Move> = {
     return {
       view: [42, 12],
       steps: flySteps(h, 58, proneLegs(h), [
-        'Tilt a bench about halfway up. With a light dumbbell in each hand, lean your chest on to it and let your arms hang, palms facing each other.',
+        'Tilt a bench about a third of the way up. With a light dumbbell in each hand, lean your chest on to it and let your arms hang, palms facing each other.',
         'Lift your arms out to the sides in a wide curve until they are level with your shoulders. Lower slowly, chest still on the bench.',
       ]),
       kit: b => [...proneBench(h, 58), ...dumbbells(b, X, 5.5)],
@@ -908,7 +908,7 @@ export const ROWS: Record<string, Move> = {
     return {
       view: [64, 12],
       steps: [
-        { ...base, say: 'Set two pulleys at shoulder height and stand between them. Take the left cable in your right hand and the right one in your left, arms crossed.', reach: 2, arms: { upper: [88, -12], lower: [88, -16] } },
+        { ...base, say: 'Set two pulleys at shoulder height. Stand midway, a small step behind them. Take the left cable in your right hand and the right one in your left, arms crossed.', reach: 2, arms: { upper: [88, -12], lower: [88, -16] } },
         { ...base, say: 'Open your arms out and back, almost straight, until they point to the sides. Then let them cross in front of you again slowly.', reach: BACK, arms: { upper: [84, 80], lower: [87, 70] } },
       ],
       kit: b => [...side(b, 1), ...side(b, -1)],
@@ -1034,7 +1034,7 @@ export const ROWS: Record<string, Move> = {
       'Clip a straight bar to the lowest pulley. Bend your knees to pick it up, palms facing you, then stand tall close to the machine, arms straight.',
       'Lift your shoulders straight up towards your ears and pause. Then let the cable pull them down slowly. Arms stay straight.',
     ]),
-    kit: b => [...lowPulley(52), ...handleBar(b.grip, 30), cable(52, 16, b.grip)],
+    kit: b => [...lowPulley(34), ...handleBar(b.grip, 30), cable(34, 16, b.grip)],
     cue: 'The cable pulls you forward a little. Stay tall and lift straight up, not back.',
     tips: ['Stand close enough for the cable to pull nearly straight down', 'Pause for a second at the top of every rep', 'You should feel it between your neck and shoulders'],
     breathe: 'Breathe out as you lift your shoulders, and in as the cable pulls them down.',
@@ -1043,7 +1043,7 @@ export const ROWS: Record<string, Move> = {
     view: [-52, 12],
     arrows: ['shoulders'],
     steps: shrugSteps(25, -13, [
-      'Set the bar on a rack (a stand with hooks) at mid-thigh height. Turn your back to it, hold it just outside your hips, palms facing back, and stand up.',
+      'Set the bar on a rack (a stand with hooks) at mid-thigh height, behind you. Hold it outside your hips, palms facing back. Stand up and take a small step forward.',
       'Lift your shoulders up and slightly back, sliding the bar up behind you. Hold for a second, then lower it slowly.',
     ], { lean: 1 }),
     kit: b => [...barbell(b.grip, { plate: 17 })],

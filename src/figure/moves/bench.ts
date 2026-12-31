@@ -132,7 +132,7 @@ interface PressOptions extends Words {
   /** Where the bar comes to: down from the neck, and clear of the skin. */
   down: number;
   off?: number;
-  /** Legs held another way once the bar is up. */
+  /** Legs held another way once the bar is up. That is a step of its own, with its own words. */
   legs?: Limb;
   kit?: Solid[];
 }
@@ -141,14 +141,16 @@ interface PressOptions extends Words {
 const barPress = (l: Lie, { say, breathe, cue, tips, view = SPOTTER, ...o }: PressOptions): Move => {
   const low = l.chest(o.down, o.off ?? 1.6);
   const pose: Rest = o.legs ? { ...l.pose, legs: o.legs } : l.pose;
-  const rack = uprights(hooked(l, o.out), l === FLOOR ? undefined : low[1] - 5);
+  const raised: Step[] = o.legs ? [{ say: say[2], ...pose, arms: locked(above(l, o.out)) }] : [];
+  const rack = uprights(hooked(l, o.out), low[1] - 5);
   return {
     view, breathe, cue, tips,
-    rep: 1,
+    rep: 1 + raised.length,
     steps: [
       { say: say[0], ...l.pose, arms: locked(hooked(l, o.out)) },
-      { say: say[1], ...pose, arms: locked(above(l, o.out)) },
-      { say: say[2], ...pose, arms: press(l, [low[0], low[1], o.out]) },
+      { say: say[1], ...l.pose, arms: locked(above(l, o.out)) },
+      ...raised,
+      { say: say[say.length - 1], ...pose, arms: press(l, [low[0], low[1], o.out]) },
     ],
     kit: b => [...l.kit, ...rack, ...(o.kit ?? []), ...bar(b.grip)],
   };
@@ -416,7 +418,7 @@ export const BENCH: Record<string, Move> = {
   'bb-bench-press': barPress(FLAT, {
     out: 36, down: 19,
     ...words([
-      'Set the safety bars just below your chest, to catch the bar if you get stuck. Lie with your eyes under the bar, feet flat, shoulder blades pinched.',
+      'Set the safety bars just below your chest to catch a stuck bar. None? Have someone stand by. Lie with your eyes under the bar, feet flat, shoulder blades pinched.',
       'Hold the bar a bit wider than your shoulders, palms facing your feet, thumbs right round. Straighten your arms to lift it off its hooks and over your shoulders.',
       'Lower it to your lower chest, elbows about halfway out from your sides. Touch lightly, then press up and back over your shoulders.',
     ], 'Breathe in as you lower the bar, out as you press it up.',
@@ -426,7 +428,7 @@ export const BENCH: Record<string, Move> = {
   'close-grip-bench': barPress(FLAT, {
     out: 20, down: 26,
     ...words([
-      'Set the safety bars just below your chest, to catch the bar if you get stuck. Lie with your eyes under the bar, feet flat, shoulder blades pinched.',
+      'Set the safety bars just below your chest to catch a stuck bar. None? Have someone stand by. Lie with your eyes under the bar, feet flat, shoulder blades pinched.',
       'Hold the bar with your hands shoulder-width apart, thumbs right round. Straighten your arms to lift it off its hooks and over your shoulders.',
       'Lower it to the bottom of your chest, elbows close to your sides. Then press up until your arms are straight.',
     ], 'Breathe in as you lower the bar, out as you press it up.',
@@ -446,7 +448,7 @@ export const BENCH: Record<string, Move> = {
   'spoto-press': barPress(FLAT, {
     out: 36, down: 19, off: 5,
     ...words([
-      'Set the safety bars just below your chest, to catch the bar if you get stuck. Lie with your eyes under the bar, feet flat, shoulder blades pinched.',
+      'Set the safety bars just below your chest to catch a stuck bar. None? Have someone stand by. Lie with your eyes under the bar, feet flat, shoulder blades pinched.',
       'Hold the bar a bit wider than your shoulders, palms facing your feet, thumbs right round. Straighten your arms to lift it off its hooks and over your shoulders.',
       'Lower the bar and stop it dead two fingers above your lower chest. Hold it still for a second, then press up.',
     ], 'Breathe in on the way down, hold it while the bar is still, out as you press.',
@@ -457,7 +459,7 @@ export const BENCH: Record<string, Move> = {
     out: 34, down: 19, off: 9.6,
     kit: [2, 6].map(h => pad(FLAT.chest(5, h), FLAT.chest(32, h), 4, 13, sub(FLAT.chest(0, 1), FLAT.chest(0)), 22)),
     ...words([
-      'Lie with your eyes under the bar, feet flat, shoulder blades pinched. A partner holds two thick boards flat on your chest, ends towards your chin.',
+      'Set the safety bars just below the top of the boards. Lie with your eyes under the bar, feet flat. A partner holds two thick boards lengthways on your chest.',
       'Hold the bar a bit wider than your shoulders, palms facing your feet, thumbs right round. Straighten your arms to lift it off its hooks and over your shoulders.',
       'Lower the bar until it touches the boards and pause there, keeping hold of the weight. Then press up until your arms are straight.',
     ], 'Breathe in as you lower the bar to the boards, out as you press it up.',
@@ -467,27 +469,29 @@ export const BENCH: Record<string, Move> = {
   'larsen-press': barPress(FLAT, {
     out: 36, down: 19, legs: { upper: [88, 5], lower: [88, 5] },
     ...words([
-      'Set the safety bars just below your chest, to catch the bar if you get stuck. Lie with your eyes under the bar, feet flat for now, shoulder blades pinched.',
-      'Lift the bar off its hooks, hands a bit wider than your shoulders, and hold it over them. Then lift your legs and hold them out straight.',
+      'Set the safety bars just below your chest to catch a stuck bar. None? Have someone stand by. Lie with your eyes under the bar, feet flat, shoulder blades pinched.',
+      'Hold the bar a bit wider than your shoulders, thumbs right round. Straighten your arms to lift it off its hooks and over your shoulders, feet still down.',
+      'Now lift your legs and hold them out straight in front of you, level with the bench.',
       'With your legs still held out, lower the bar to your lower chest, elbows about halfway out. Touch, then press up.',
     ], 'Breathe in as you lower the bar, out as you press it up.',
     'Your legs stay up and still, so your chest and arms do it all with no push from your feet.',
     'Use less weight than on a normal bench press', 'To finish, put your feet down, then hook the bar', 'You should feel it across your chest, with your stomach tight'),
   }),
   'guillotine-press': barPress(FLAT, {
-    out: 37, down: 4, off: 0.5,
+    // Further round still: hands this wide are close to the uprights.
+    out: 43, down: 4, off: 0.5, view: [-88, 40],
     ...words([
       'Use a light bar and have someone stand by. Set the safety bars just higher than your neck, so the bar can\'t reach it. Lie with your eyes under the bar, feet flat.',
       'Take a wide grip, thumbs right round. Straighten your arms to lift the bar off its hooks, and hold it above your neck.',
       'Lower it slowly towards the base of your neck, elbows straight out to the sides. Stop two fingers above it, then press up.',
     ], 'Breathe in as you lower the bar slowly, out as you press it up.',
     'The bar never touches your neck. Keep it light and slow, and never do this one alone.',
-    'Stop if the front of your shoulder pinches', 'To finish, straighten your arms and move it back onto the hooks', 'You should feel it high across your chest'),
+    'Learn the ordinary bench first. Shoulder pinches? Stop', 'To finish, straighten your arms and move it back onto the hooks', 'You should feel it high across your chest'),
   }),
   'bb-floor-press': barPress(FLOOR, {
     out: 36, down: 19, off: 14,
     ...words([
-      'Set the hooks low on the rack, the frame that holds the bar, so you can reach it lying down. Lie with your eyes under it, knees bent, feet flat.',
+      'Set the hooks of a rack, the frame that holds the bar, within reach lying down. Safety bars just below where the bar stops, or a helper. Eyes under the bar, knees bent.',
       'Hold the bar a bit wider than your shoulders, palms facing your feet, thumbs right round. Straighten your arms to lift it off its hooks and over your shoulders.',
       'Lower it until your upper arms rest on the floor, about halfway out from your sides. Pause there, then press up.',
     ], 'Breathe in as your arms come down to the floor, out as you press up.',
@@ -497,7 +501,7 @@ export const BENCH: Record<string, Move> = {
   'bb-incline-press': barPress(INCLINE, {
     out: 31, down: 10.5, view: RAISED,
     ...words([
-      'Raise the back of the bench a third of the way up, about 30 degrees. Set the safety bars just below your upper chest. Sit right back, feet flat.',
+      'Raise the back of the bench to about 30 degrees. Set the safety bars just below your upper chest. None? Have someone stand by. Sit right back, feet flat.',
       'Hold the bar just wider than your shoulders, palms forward, shoulder blades pinched. Straighten your arms to lift it off its hooks and over your shoulders.',
       'Lower it to your upper chest, just below your collarbones, elbows under the bar. Then press straight up.',
     ], 'Breathe in as you lower the bar, out as you press it up.',
@@ -709,7 +713,7 @@ export const BENCH: Record<string, Move> = {
   'incline-cable-fly': fly(INCLINE, {
     view: [58, 18], shut: -2, kit: cables(-46, 14, 96, 150),
     ...words([
-      'Put a bench at about 30 degrees midway between two low pulleys. Sit, pick up both handles, lie back and hold them over your shoulders, palms facing each other.',
+      'Put a bench at about 30 degrees midway between two low pulleys. Take one handle, then the other, and lie back. Hold them over your shoulders, palms facing each other.',
       'With your elbows slightly bent, let your arms open until your hands are just above shoulder height. Then bring them up in the same wide curve.',
     ], 'Breathe in as the cables open your arms, out as you bring your hands together.',
     'Keep one small bend in your elbows. Your arms swing from the shoulders, they don\'t push.',
@@ -745,7 +749,7 @@ export const BENCH: Record<string, Move> = {
       rep: 1,
       steps: [
         {
-          say: 'Use a light bar, with the safety bars just higher than your throat to catch it. Lie with your eyes under it, feet flat, hands shoulder-width apart.',
+          say: 'Use a light bar, safety bars just higher than your throat. No safety bars? Skip this one. Lie with your eyes under the bar, feet flat, hands shoulder-width apart.',
           ...FLAT.pose, arms: locked(hook, [1, 0, 0.3]),
         },
         {
@@ -774,7 +778,7 @@ export const BENCH: Record<string, Move> = {
     'Keep your elbows shoulder-width apart, not drifting out', 'To finish, lower the bar to your chest and sit up with it', 'You should feel it in the backs of your arms'),
   }),
   'ez-skull-crusher': crusher(FLAT, {
-    back: 12, bend: 114, inward: -0.1, kit: b => over(ezBar(b.grip, { half: 56, plate: 11 })),
+    back: 20, bend: 100, inward: -0.1, kit: b => over(ezBar(b.grip, { half: 56, plate: 11 })),
     start: withBar(FLAT, 14, 'Sit near the end of a flat bench with an EZ bar, the zigzag one, across your thighs. Hold its inner slopes, palms turned slightly in.'),
     ...words([
       'Lie back, bringing the bar in to your chest. Press it up over your shoulders, then tip your straight arms a little towards your head.',
@@ -811,7 +815,7 @@ export const BENCH: Record<string, Move> = {
       { say: 'Lie back and press them up over your shoulders until your arms are straight, palms facing each other.', ...FLAT.pose, arms: put(FLAT, crush(2, 4, 0.06)) },
       { say: 'Bend your elbows and lower the dumbbells beside your ears, upper arms still pointing up.', ...FLAT.pose, arms: crush(2, 122, 0.06) },
       {
-        say: 'Now roll your elbows back past your head until you feel a stretch. Roll them forward again, then straighten your arms.',
+        say: 'Now roll your elbows back until they are over your face and you feel a stretch. Roll them forward again, then straighten your arms.',
         ...FLAT.pose, arms: crush(38, 124, 0.06),
       },
     ],
@@ -845,7 +849,7 @@ export const BENCH: Record<string, Move> = {
     from: [-0.05, -0.04, 1], to: [1, -0.1, 0], kit: cables(-14, 132, 96),
     ...words([
       'Set both pulleys at shoulder height, same light weight each side. Take one handle, then the other, step forward and open your arms wide, elbows slightly bent.',
-      'Bring your hands together in front of your chest in a wide curve, as if hugging a tree. Then let them open until level with your shoulders.',
+      'Bring your hands together in front of your chest in a wide curve, as if hugging a tree. Then let them open until in line with your chest, no further back.',
     ], 'Breathe in as your arms open, out as you bring your hands together.',
     'Keep one small bend in your elbows. Your arms swing from the shoulders, they don\'t push.',
     'Keep your chest up and your body still', 'To finish, step back until the weights settle, then let go', 'You should feel your chest squeeze as your hands meet'),
@@ -895,7 +899,7 @@ export const BENCH: Record<string, Move> = {
       kit: cables(-14, 132, 96, 205, ['armR']),
       breathe: 'Breathe in as your arm opens, out as you bring it across.',
       cue: 'Don\'t turn your body to help. Your hips and shoulders face forward the whole time.',
-      tips: ['Stand a step away from the pulley so the cable stays tight', 'Stop opening when your hand is level with your shoulder', 'You should feel it across the working side of your chest'],
+      tips: ['Stand a step away from the pulley so the cable stays tight', 'Stop opening when your hand is in line with your chest', 'You should feel it across the working side of your chest'],
     };
   })(),
   'cable-chest-press': (() => {
@@ -933,7 +937,7 @@ export const BENCH: Record<string, Move> = {
     ],
     ...words([
       'Loop a band round a post at chest height. Face away with an end in each hand, step forward until it is tight, and open your arms wide.',
-      'With your elbows slightly bent, bring your hands together in front of your chest in a wide curve. Then let them open slowly to the sides.',
+      'With your elbows slightly bent, bring your hands together in front of your chest in a wide curve. Then open slowly until they are in line with your chest.',
     ], 'Breathe in as your arms open, out as you bring your hands together.',
     'Keep one small bend in your elbows. Your arms swing round, they don\'t push forward.',
     'Loop it round something that can\'t move, and check it for tears', 'Step further forward if the band goes slack', 'You should feel your chest squeeze as your hands meet'),
@@ -997,7 +1001,7 @@ export const BENCH: Record<string, Move> = {
           ...pose, arms: open,
         },
         {
-          say: 'Bring the handles together in front of your chest in a wide curve. Squeeze for a second, then let them open until level with your shoulders.',
+          say: 'Bring the handles together in front of your chest in a wide curve. Squeeze for a second, then let them open until your hands are in line with your chest.',
           ...pose, arms: shut,
         },
       ],

@@ -46,11 +46,13 @@ function hangAt(p: Trunk, x: number, y: number, g: number): Step {
 }
 
 /** Bar on the front of the shoulders, against the throat, elbows high. */
-function racked(p: Trunk): Step {
+function racked(p: Trunk, bend: V3 = [1, -0.75, -0.38]): Step {
   const b = shoulderOf(p);
   const s = at(b.armR.a, [b.top[0], 5.4], [b.top[1], 6]);
-  return { ...p, arms: { to: [s[0], s[1], CLEAN], bend: [17, -15.5, -24] } };
+  return { ...p, arms: { to: [s[0], s[1], CLEAN], bend } };
 }
+/** The same, with the elbows brought down to just in front of the bar, ready to push it overhead. */
+const ready = (p: Trunk): Step => racked(p, [0.4, -1, -0.15]);
 
 /** Bar straight overhead, arms locked, x forward. */
 function overhead(p: Trunk, x: number, g: number): Step {
@@ -65,27 +67,54 @@ const narrow: Limb = { to: foot(0, 11), bend: KNEES };
 const wider: Limb = { to: foot(0, 15), bend: [1, 0.5, 0.5] };
 const toes: Limb = { ...heelUp(0, 11, 34), bend: KNEES };
 
+/** How far forward a bar at height y is when it touches the fronts of the legs, or the hips. */
+function against(p: Trunk, y: number): number {
+  const { hips, legR: { a, b, c } } = shoulderOf(p);
+  // Half the thickness of each part, from one end to the other, and of the bar.
+  const parts: [V3, V3, number, number][] = [[a, b, 8.6, 5.9], [b, c, 5.8, 3.3], [hips, hips, 9.2, 9.2]];
+  const touch = parts.flatMap(([from, to, r0, r1]) => Array.from({ length: 41 }, (_, i) => {
+    const [x, h] = mix3(from, to, i / 40);
+    const r = r0 + ((r1 - r0) * i) / 40 + 1.6;
+    return Math.abs(y - h) < r ? x + Math.sqrt(r * r - (y - h) ** 2) : -99;
+  }));
+  return Math.max(...touch);
+}
+/**
+ * Bent over a bar that touches the legs at height y, arms straight. The shins
+ * and thighs lean by so much (+ forward) and the back by whatever lets the hands
+ * reach, so the bar can't drift off the legs or go through them.
+ */
+function dragged(shin: number, thigh: number, y: number, g: number, room = 0): Step {
+  const [s, t] = [shin / DEG, thigh / DEG];
+  const hips: [number, number] = [42 * Math.sin(s) + 42.6 * Math.sin(t), 8 + 42 * Math.cos(s) + 42.6 * Math.cos(t)];
+  const p = (lean: number): Trunk => ({ hips, lean, curl: -5, nod: -lean * 0.42, legs: narrow });
+  const x = against(p(0), y) + room;
+  let lean = 0;
+  while (lean < 80 && (hang(p(lean), x, g).arms as Limb).to![1] > y) lean += 0.25;
+  return swung(hang(p(lean), x, g));
+}
+
+const wide = (g: number) => g > 35;
 /** Bar on the floor over the balls of the feet, shoulders just ahead of it. */
-const floor = (g: number): Step =>
-  hangAt({ hips: [g > 35 ? -30 : -28, 56], lean: g > 35 ? 62 : 58, curl: -6, nod: -26, legs: narrow }, 11, 22, g);
+const floor = (g: number): Step => dragged(14, wide(g) ? -85 : -81, 22, g, 1.6);
 /** Just past the knees: the same slant of the back, shins upright. */
-const knees = (g: number): Step =>
-  swung(hangAt({ hips: [g > 35 ? -30 : -28, 80], lean: g > 35 ? 58 : 54, curl: -6, nod: -22, legs: narrow }, 7, 53, g));
+const knees = (g: number): Step => dragged(-3, wide(g) ? -48 : -45, 53, g, 1.4);
 /** Bar at the thighs, body nearly upright, knees slipped forward under it. */
-const thighs = (g: number): Step =>
-  swung(hangAt({ hips: [-11, 86], lean: 17, curl: -5, nod: -8, legs: narrow }, 12, g > 35 ? 86 : 78, g));
+const thighs = (g: number): Step => dragged(13, -28, wide(g) ? 82 : 77, g);
 /** Bar just above the knees with the body tipped over it: where a hang lift starts. */
-const above = (g: number): Step =>
-  swung(hangAt({ hips: [g > 35 ? -26 : -24, 84], lean: g > 35 ? 50 : 45, curl: -6, nod: -20, legs: narrow }, 8.5, g > 35 ? 64 : 62, g));
+const above = (g: number): Step => dragged(2, -38, 63, g);
 /** Standing with the bar against the thighs. */
-const held = (g: number): Step => hang({ hips: [-1, 92], lean: 3, curl: -5, legs: narrow }, 11.5, g);
+const held = (g: number): Step => {
+  const p: Trunk = { hips: [-1, 92], lean: 3, curl: -5, legs: narrow };
+  return hang(p, against(p, wide(g) ? 91 : 85), g);
+};
 /** On the toes, everything straight, shoulders lifted. */
 const tall = (g: number): Step => hang({ hips: [3, 99.5], lean: -6, curl: -4, nod: 2, shrug: 5, legs: toes }, 13.5, g);
 
 /** Dropping under the bar: elbows up and out, bar close. */
 const under = (g: number, low: boolean): Step => ({
   hips: [-3, low ? 81 : 87], lean: -4, curl: -4, nod: -6, shrug: 3, legs: wider,
-  arms: { to: g > 35 ? [17, low ? 122 : 130, g] : [13, low ? 115 : 118, g], bend: g > 35 ? [-0.3, 0.6, 1] : [-0.5, 0.25, 1] },
+  arms: { to: g > 35 ? [13, low ? 122 : 130, g] : [9.5, low ? 115 : 118, g], bend: g > 35 ? [-0.3, 0.6, 1] : [-0.5, 0.25, 1] },
 });
 
 const STAND: Trunk = { hips: [0, 92], lean: 2, curl: -5, legs: wider };
@@ -97,10 +126,14 @@ const lowered = (g: number): Step => ({
   hips: [-3, 90], lean: 1, curl: -4, nod: -6, legs: wider,
   arms: { to: [g > 35 ? 22 : 18, g > 35 ? 128 : 146, g], bend: g > 35 ? [-0.3, 0.3, 1] : [0.2, -1, 0.5] },
 });
+/** The bar let down off the shoulders and past the chest, elbows dropping back behind it. */
+const letDown: Step = {
+  hips: [-2, 90], lean: 0, curl: -4, nod: -4, legs: wider, arms: { to: [13.5, 118, CLEAN], bend: [-0.4, -0.5, 1] },
+};
 /** The bar passing the face, which leans back out of its way. */
 const passing: Step = { hips: [1, 92], lean: -2, curl: -4, nod: -10, legs: wider, arms: { to: [13, 166, CLEAN], bend: [0.5, -1, 0.3] } };
 
-const dip = (legs: Limb): Step => racked({ hips: [-2, 79], lean: 1, curl: -4, legs });
+const dip = (legs: Limb): Step => ready({ hips: [-2, 79], lean: 1, curl: -4, legs });
 /** The end of a jerk's drive: legs straight, on the toes, bar just leaving the shoulders. */
 const drive: Step = {
   hips: [2, 99], lean: -1, curl: -4, nod: -10, shrug: 3, legs: toes, arms: { to: [13, 171, CLEAN], bend: [0.5, -1, 0.3] },
@@ -116,12 +149,12 @@ const LIFT = { view: 30, kit: bar(), loop: 'round' } as const;
 const HANG = { view: 30, kit: bar(18), loop: 'round' } as const;
 
 /** How far in front of the working spot the rack stands. */
-const RACK_X = 50;
-/** Bent under a bar resting on its hooks, stood up with it, then two steps back: what comes before every jerk. */
+const RACK_X = 74;
+/** Bent under a bar resting on its hooks, stood up with it, then three steps back: what comes before every jerk. */
 const fromRack = (words: string, back: string): Step[] => {
   const at = (hips: [number, number], lean: number): Step =>
-    racked({ hips: [RACK_X + hips[0], hips[1]], lean, curl: -5, legs: { to: foot(RACK_X, 11), bend: KNEES } });
-  return [say(words, at([-6, 82], 6)), at([0, 92], 2), say(back, racked({ ...STAND, legs: narrow }))];
+    ready({ hips: [RACK_X + hips[0], hips[1]], lean, curl: -5, legs: { to: foot(RACK_X, 11), bend: KNEES } });
+  return [say(words, at([-6, 82], 6)), at([0, 92], 2), say(back, ready({ ...STAND, legs: narrow }))];
 };
 const HOOKS: V3 = solve(fromRack('', '')[0]).grip;
 /** The rack: two uprights, each with a hook just under the bar. Painted behind the figure, so a post never hides a leg. */
@@ -140,36 +173,40 @@ const BARBELL: Record<string, Move> = {
   clean: {
     ...LIFT,
     steps: [
-      say('Bar on the floor over the balls of your feet. Grip it just outside your legs, palms facing you. Hips down, back flat, chest up.', floor(CLEAN)),
+      say('Bar on the floor, big rubber plates on, over the balls of your feet. Grip it just outside your legs, palms facing you. Hips down, back flat, chest up.', floor(CLEAN)),
       say('Push the floor away with your legs. The bar slides up close to your shins, arms straight, back at the same slant.', knees(CLEAN)),
       say('Once it is past your knees, bring your chest up and let your knees slip forward, until the bar touches your thighs.', thighs(CLEAN)),
       say('Jump up tall: hips forward, up on your toes, shoulders to your ears. Your arms are still straight.', tall(CLEAN)),
       say('As the bar floats up, bend your arms and pull yourself down under it, elbows out to the sides, bar close to your shirt.', under(CLEAN, false)),
       say('Whip your elbows round to the front and land on flat feet, knees a quarter bent, the bar resting on your shoulders.', racked(HIGH)),
       say('Stand up tall with your elbows still high. The bar sits on your shoulders, with your fingers just hooked round it.', racked(STAND)),
-      say('To put it down, drop your elbows and let the bar slide to your thighs, knees soft. Then hips back and lower it to the floor.', held(CLEAN)),
+      say('To put it down, drop your elbows and let the bar slide to your thighs, knees soft. Then hips back and lower it to the floor.', letDown),
+      held(CLEAN),
       above(CLEAN),
+      knees(CLEAN),
     ],
     cue: 'Your legs throw the bar up, not your arms. Arms stay straight until you are up on your toes.',
     tips: [
       'Back flat and chest up before the bar leaves the floor',
       'Brush the bar up your thighs, never swing it out',
-      'If you miss, push the bar away, step back and let it drop',
+      'Rubber plates only. If you miss, push the bar away and step back',
     ],
     breathe: 'Big breath in before you pull. Hold it until you catch the bar, then breathe out.',
   },
   'squat-clean': {
     ...LIFT,
     steps: [
-      say('Bar over the balls of your feet, hands just outside your legs, palms facing you. Hips low, back flat, shoulders just ahead of the bar.', floor(CLEAN)),
+      say('Big rubber plates on, bar over the balls of your feet. Hands just outside your legs, palms facing you. Hips low, back flat, shoulders just ahead of the bar.', floor(CLEAN)),
       say('Push the floor away. Hips and shoulders rise together, and the bar brushes up past your knees.', knees(CLEAN)),
       say('Past the knees, bring your chest up and slide your knees forward until the bar is touching your thighs.', thighs(CLEAN)),
       say('Drive your hips to the bar and stretch up onto your toes, shoulders to your ears, arms straight.', tall(CLEAN)),
       say('Pull yourself down fast while the bar is still rising. Feet land flat and a little wider, elbows out to the sides.', under(CLEAN, true)),
       say('Snap your elbows to the front and catch the bar on your shoulders as you sink into a full squat, chest up.', racked(LOW)),
       say('Drive up through your whole foot, elbows leading, until you are standing tall.', racked(STAND)),
-      say('To put it down, let the bar slide to your thighs with soft knees, then push your hips back and lower it to the floor.', held(CLEAN)),
+      say('To put it down, let the bar slide to your thighs with soft knees, then push your hips back and lower it to the floor.', letDown),
+      held(CLEAN),
       above(CLEAN),
+      knees(CLEAN),
     ],
     cue: 'You go down to meet the bar. It only has to rise to about your ribs before you drop under it.',
     tips: [
@@ -189,12 +226,13 @@ const BARBELL: Record<string, Move> = {
       say('Pull yourself down under the bar, elbows out to the sides, feet landing flat and a little wider.', under(CLEAN, true)),
       say('Throw your elbows forward, catch the bar on your shoulders and ride it down into a full squat.', racked(LOW)),
       say('Stand up with your elbows high. Then lower the bar back to your thighs, not to the floor.', racked(STAND)),
+      letDown,
     ],
     cue: 'It starts above the knees and never touches the floor, so the speed has to come from your hips.',
     tips: [
       'Feel the backs of your thighs pull tight before you drive up',
       'Arms stay loose and straight until you are on your toes',
-      'To bail out, push the bar forward and jump your feet back',
+      'Rubber plates only. To bail out, push the bar away and jump back',
     ],
     breathe: 'Breathe in standing tall, hold it down and up, then breathe out as you stand.',
   },
@@ -208,19 +246,20 @@ const BARBELL: Record<string, Move> = {
       say('Bend your arms and drop under the bar, elbows out to the sides, bar close to your chest.', under(CLEAN, false)),
       say('Whip your elbows to the front and catch it high on your shoulders, with your thighs well above level.', racked(HIGH)),
       say('Straighten your legs to finish. Then lower the bar to your thighs for the next one.', racked(STAND)),
+      letDown,
     ],
     cue: 'Catch it standing nearly tall. A deep squat means your hips did not drive the bar high enough.',
     tips: [
       'Back stays flat as the bar goes down your thighs',
       'Finish tall before you bend your arms',
-      'If you miss, push the bar forward, step back and let go',
+      'Rubber plates only. If you miss, push the bar away and step back',
     ],
     breathe: 'Breathe in at the top, hold it as you dip and jump, breathe out once you have caught it.',
   },
   snatch: {
     ...LIFT,
     steps: [
-      say('Take a very wide grip, palms facing you, so the bar will sit in the crease of your hips when you stand. Hips low, back flat.', floor(SNATCH)),
+      say('Big rubber plates on, bar over the balls of your feet. Grip very wide, so it sits in the crease of your hips when you stand. Palms facing you, hips low, back flat.', floor(SNATCH)),
       say('Push the floor away. Keep your back at the same slant and the bar close as it passes your knees.', knees(SNATCH)),
       say('Past the knees, bring your chest up and let the bar slide up to the very tops of your thighs.', thighs(SNATCH)),
       say('Drive your hips into the bar and stretch up onto your toes, shoulders to your ears, arms still straight.', tall(SNATCH)),
@@ -230,6 +269,7 @@ const BARBELL: Record<string, Move> = {
       say('To put it down, bend your arms and guide the bar down close in front of you, to your hips and then the floor.', lowered(SNATCH)),
       held(SNATCH),
       above(SNATCH),
+      knees(SNATCH),
     ],
     cue: 'Floor to overhead in one go. The bar never stops at your shoulders, and you squat under it to catch it.',
     tips: [
@@ -242,7 +282,7 @@ const BARBELL: Record<string, Move> = {
   'power-snatch': {
     ...LIFT,
     steps: [
-      say('Bar over the balls of your feet. Grip it very wide, palms facing you, hips low, back flat, shoulders just ahead of the bar.', floor(SNATCH)),
+      say('Big rubber plates on, bar over the balls of your feet. Grip it very wide, palms facing you, hips low, back flat, shoulders just ahead of the bar.', floor(SNATCH)),
       say('Push the floor away with your legs. The bar comes up past your knees, close to you, arms straight.', knees(SNATCH)),
       say('Bring your chest up and slide your knees forward until the bar meets the tops of your thighs.', thighs(SNATCH)),
       say('Hips into the bar, up onto your toes, shoulders to your ears. This jump is what sends the bar up.', tall(SNATCH)),
@@ -252,6 +292,7 @@ const BARBELL: Record<string, Move> = {
       say('Bend your arms to bring the bar down close to your chest and hips. Then push your hips back and lower it to the floor.', lowered(SNATCH)),
       held(SNATCH),
       above(SNATCH),
+      knees(SNATCH),
     ],
     cue: 'Catch it high, thighs well above level, with your arms already straight. Do not press it out at the end.',
     tips: [
@@ -264,7 +305,7 @@ const BARBELL: Record<string, Move> = {
   'hang-snatch': {
     ...HANG,
     steps: [
-      say('Lift the bar off the floor with a flat back and a very wide grip. Stand tall with it resting in the crease of your hips.', held(SNATCH)),
+      say('Big rubber plates on. Lift the bar off the floor with a flat back and a very wide grip. Stand tall with it resting in the crease of your hips.', held(SNATCH)),
       say('Push your hips back and tip forward, sliding the bar down your thighs until it is just above your knees.', above(SNATCH)),
       thighs(SNATCH),
       say('Drive your hips forward into the bar and stretch right up onto your toes, shoulders to your ears.', tall(SNATCH)),
@@ -284,7 +325,7 @@ const BARBELL: Record<string, Move> = {
   'clean-pull': {
     view: [-20, 8], kit: bar(), line: 'back',
     steps: [
-      say('Set up as for a clean: bar over the balls of your feet, hands just outside your legs, palms facing you, hips down, back flat.', floor(CLEAN)),
+      say('Set up as for a clean: big rubber plates on, bar over the balls of your feet, hands just outside your legs, palms facing you, hips down, back flat.', floor(CLEAN)),
       say('Push the floor away. The bar rises close to your shins, and your back keeps the same slant.', knees(CLEAN)),
       thighs(CLEAN),
       say('Drive your hips forward and stretch up onto your toes, shoulders to your ears. Then lower the bar the way it came.', tall(CLEAN)),
@@ -300,7 +341,7 @@ const BARBELL: Record<string, Move> = {
   'snatch-pull': {
     view: 30, kit: bar(), line: 'back',
     steps: [
-      say('Grip the bar very wide, hands near the plates, palms facing you. Sit your hips lower than for a clean pull, back flat, chest up.', floor(SNATCH)),
+      say('Big rubber plates on. Grip the bar very wide, hands near the plates, palms facing you. Hips lower than for a clean pull, back flat, chest up.', floor(SNATCH)),
       say('Push the floor away with your legs, bar close, until it is past your knees.', knees(SNATCH)),
       thighs(SNATCH),
       say('Drive your hips into the bar and stretch up onto your toes, shoulders to your ears. Then lower it under control.', tall(SNATCH)),
@@ -317,11 +358,11 @@ const BARBELL: Record<string, Move> = {
     ...JERK,
     steps: [
       ...fromRack('Set the bar on a rack at upper chest height. Bend your knees and step in, bar on the front of your shoulders, hands just outside them.',
-        'Stand up to lift it off the hooks and take two small steps back. Feet under your hips, elbows up in front of the bar.'),
+        'Stand up to lift it off the hooks and take three steps back, well clear of the rack. Feet under your hips, elbows just in front of the bar and below it.'),
       say('Dip straight down by bending your knees a little. Heels stay down and your chest stays upright.', dip(narrow)),
       say('Drive up hard with your legs, onto your toes, so the bar leaps off your shoulders. Tuck your chin back out of its way.', drive),
       say('Bend your knees again and drop under the bar as you punch your arms straight. Feet land flat, a little wider.', overhead({ hips: [-7, 78], lean: 7, curl: -4, legs: wider }, 0, CLEAN)),
-      say('Stand up with your arms still locked. Then lower the bar to your shoulders, bending your knees to take the weight.', overhead(STAND, -1, CLEAN)),
+      say('Stand up with your arms still locked. Lower the bar to your shoulders, bending your knees to take the weight, then walk it back into the rack.', overhead(STAND, -1, CLEAN)),
       lowered(CLEAN),
     ],
     cue: 'Two dips: one to drive the bar up, one to get under it. In a push press the legs stay straight after the first.',
@@ -336,11 +377,11 @@ const BARBELL: Record<string, Move> = {
     ...JERK,
     steps: [
       ...fromRack('Bar on a rack at upper chest height. Bend your knees under it so it sits on the front of your shoulders, hands just outside them.',
-        'Stand up with it, then take two small steps back from the rack. Elbows up, feet under your hips.'),
+        'Stand up with it and take three steps back, well clear of the rack. Feet under your hips, elbows just in front of the bar and a little below it.'),
       say('Dip straight down, a small bend of the knees, with your chest upright and your heels on the floor.', dip(narrow)),
       say('Drive up hard onto your toes so the bar leaves your shoulders. Move your chin back out of its way.', drive),
       say('Jump your feet apart, one forward and one back, and lock your arms. Front shin upright, back knee soft, back heel up.', split),
-      say('Bring your front foot back a step, then your back foot up to meet it. Stand tall, then lower the bar to your shoulders.', overhead({ ...STAND, legs: narrow }, -1, CLEAN)),
+      say('Front foot back a step, then your back foot up to meet it. Stand tall, lower the bar to your shoulders, then walk it back into the rack.', overhead({ ...STAND, legs: narrow }, -1, CLEAN)),
       lowered(CLEAN),
     ],
     cue: 'Push yourself down under the bar, so your arms lock at the moment your feet land.',
@@ -354,13 +395,13 @@ const BARBELL: Record<string, Move> = {
   'clean-and-jerk': {
     ...LIFT,
     steps: [
-      say('Bar over the balls of your feet, hands just outside your legs, palms facing you. Hips down, back flat, chest up.', floor(CLEAN)),
+      say('Bar over the balls of your feet, big rubber plates on, hands just outside your legs, palms facing you. Hips down, back flat, chest up.', floor(CLEAN)),
       say('Push the floor away with your legs, bar close, arms straight, until it is past your knees.', knees(CLEAN)),
       thighs(CLEAN),
       say('Stand up fast and stretch onto your toes, shoulders to your ears, with your arms still straight.', tall(CLEAN)),
       say('Pull yourself down under the bar as it rises, elbows out to the sides.', under(CLEAN, true)),
       say('Drop into a full squat, whip your elbows to the front and catch the bar on your shoulders.', racked(LOW)),
-      say('Stand up and settle: elbows high, feet under your hips. Take a breath.', racked({ ...STAND, legs: narrow })),
+      say('Stand up and settle: feet under your hips, elbows down to just in front of the bar, hands right round it. Take a breath.', ready({ ...STAND, legs: narrow })),
       say('Dip a little at the knees, chest upright, heels down.', dip(narrow)),
       say('Drive up hard with your legs so the bar leaves your shoulders, chin back out of its way.', drive),
       say('Jump your feet apart, one forward and one back, and land with your arms locked overhead.', split),
@@ -368,11 +409,12 @@ const BARBELL: Record<string, Move> = {
       say('Lower the bar to your shoulders with soft knees, then to your thighs, then push your hips back and put it on the floor.', lowered(CLEAN)),
       held(CLEAN),
       above(CLEAN),
+      knees(CLEAN),
     ],
     cue: 'Two lifts with a rest between them: floor to shoulders, then shoulders to overhead.',
     tips: [
       'Learn the squat clean and the split jerk on their own first',
-      'Elbows high whenever the bar is on your shoulders',
+      'Big rubber plates only, so the bar can be dropped safely',
       'If you miss either half, push the bar forward and step back',
     ],
     breathe: 'One big breath for the clean, a fresh one at your shoulders for the jerk.',
@@ -380,24 +422,25 @@ const BARBELL: Record<string, Move> = {
   'bb-clean-and-press': {
     ...LIFT,
     steps: [
-      say('Bar over the balls of your feet, hands just outside your legs, palms facing you, hips down, back flat.', floor(CLEAN)),
+      say('Big rubber plates on, bar over the balls of your feet, hands just outside your legs, palms facing you, hips down, back flat.', floor(CLEAN)),
       say('Push the floor away and keep the bar close to your legs as it comes up past your knees.', knees(CLEAN)),
       thighs(CLEAN),
       say('Stand up fast and stretch onto your toes, arms straight, so the bar keeps floating up.', tall(CLEAN)),
       under(CLEAN, false),
       say('Whip your elbows to the front and catch the bar on your shoulders with your knees a little bent.', racked(HIGH)),
-      say('Stand up straight, elbows just in front of the bar, backside squeezed tight.', racked(STAND)),
+      say('Stand up straight, elbows just in front of the bar, backside squeezed tight.', ready(STAND)),
       passing,
       say('Press the bar straight up past your face until your arms lock, with the bar over the back of your head.', overhead(STAND, -1, CLEAN)),
       say('Lower it to your shoulders, then to your thighs with soft knees, then push your hips back and put it on the floor.', lowered(CLEAN)),
       held(CLEAN),
       above(CLEAN),
+      knees(CLEAN),
     ],
     cue: 'Legs for the first half, arms for the second. Once the bar is on your shoulders your knees stay straight.',
     tips: [
       'Back flat and chest up each time you go to the floor',
       'Do not lean back to press, squeeze your backside instead',
-      'Feel the press in your shoulders and the backs of your arms',
+      'If you miss, push the bar forward, step back and let it drop',
     ],
     breathe: 'Breathe in before you lift, out at your shoulders. In again, and out as you press.',
   },
@@ -523,7 +566,7 @@ const KETTLEBELL: Record<string, Move> = {
       say('Snap your hips forward. As the bell passes your chest, pull your elbow back so it stays close to you.', swung({
         ...UP, hips: [2, 93], arms: only({ to: [26, 146, 20], bend: [-1, 0.2, 0.7] }),
       })),
-      say('Punch your hand up through the handle so the bell settles on the back of your forearm, arm straight. Then let it fall.', pressing),
+      say('Punch your hand up through the handle so the bell settles on the back of your forearm, arm straight. Then let it fall close in front of you and swing back through.', pressing),
     ],
     kit: (b, i) => bell(b.armR, ['down', 'fling', 'fling', 'over'], i),
     cue: 'One smooth move from between your legs to overhead. Do not stop at the shoulder and press.',
@@ -581,20 +624,20 @@ const KETTLEBELL: Record<string, Move> = {
   'sumo-deadlift-high-pull': {
     view: [46, 8],
     steps: [
-      say('Stand very wide over the bell, toes turned out. Sit your hips back and down, back flat, both hands on the handle, palms facing you.', {
+      say('Stand very wide over the bell, toes turned out. Sit your hips back and down, back flat, both hands on the handle, palms facing you.', swung({
         hips: [-25, 44.5], lean: 50, curl: -6, nod: -20,
         legs: { to: foot(0, 33), toes: [90, 34], bend: [0.6, 0.4, 1] },
         arms: { to: [8, 22, 4], bend: [-0.4, 0, 1] },
-      }),
-      say('Drive through your heels and stand up hard, hips forward. Your arms stay straight until you are tall.', {
+      })),
+      say('Drive through your heels and stand up hard, hips forward. Your arms stay straight until you are tall.', swung({
         hips: [1, 89], lean: -1, curl: -5,
         legs: { to: foot(0, 33), toes: [90, 34], bend: [0.6, 0.4, 1] },
-        arms: { to: [14, 88, 4], bend: [-0.3, 0, 1] },
-      }),
-      say('Let that push carry the bell up to your collarbone, elbows high and wide above your hands. Then lower it the same way.', {
+        arms: { to: [11, 83.5, 4], bend: [-0.3, 0, 1] },
+      })),
+      say('Let that push carry the bell up to your lower chest, elbows out to the sides, no higher than your shoulders. Then lower it the same way.', {
         hips: [1, 89], lean: -1, curl: -5, shrug: 3,
         legs: { to: foot(0, 33), toes: [90, 34], bend: [0.6, 0.4, 1] },
-        arms: { to: [14, 130, 5], bend: [-0.1, 0.9, 1] },
+        arms: { to: [14, 122, 6], bend: [-0.1, 0.12, 1] },
       }),
     ],
     kit: b => kettlebell(b.grip),
@@ -603,7 +646,7 @@ const KETTLEBELL: Record<string, Move> = {
     tips: [
       'Push your knees out over your toes on the way down',
       'Elbows stay higher than your hands at the top',
-      'If the pull pinches your shoulders, stop it at chest height',
+      'If the pull pinches your shoulders, stop lower or leave it out',
     ],
     breathe: 'Breathe in at the bottom, out as you drive up and pull. In again on the way down.',
   },
@@ -643,6 +686,10 @@ function oneUp(p: Trunk, l: Limb): Step {
   return { ...p, shrug: 3, arms: only({ to: [s[0] - 1, s[1] + 57.6, 18], bend: [0.6, 0, 1] }, l) };
 }
 const beside = (p: Trunk, x: number, out = 28): Step => hang(p, x, out);
+/** The same position with only the right hand down, the left arm out for balance. */
+const oneDown = (p: Step, l: Limb = { upper: [20, 26], lower: [40, 16] }): Step => ({ ...p, arms: only((p.arms as { r: Limb }).r, l) });
+/** Half-way up from the floor: hips and shoulders have risen together and the shins are upright again, so the knees don't slide forward. */
+const RISING: Trunk = { hips: [-28, 79], lean: 50, curl: -6, nod: -21, legs: narrow };
 const DB_LOW: Trunk = { hips: [-35, 42], lean: 60, curl: -6, nod: -26, legs: narrow };
 const DB_TALL: Trunk = { hips: [3, 99.5], lean: -5, curl: -5, nod: 2, shrug: 5, legs: toes };
 const SPLAY: Limb = { to: foot(0, 17), toes: [90, 14], bend: [1, 0.5, 0.7] };
@@ -653,7 +700,7 @@ const DUMBBELL: Record<string, Move> = {
     steps: [
       say('Pick up a dumbbell in each hand with a flat back. Stand tall, arms at your sides, palms facing in, feet under your hips.', beside({ hips: [-1, 92], lean: 2, curl: -5, legs: narrow }, 1)),
       say('Push your hips back and lower the dumbbells beside your legs to just below your knees. Back flat, chest up.', swung(beside({
-        hips: [-28, 74], lean: 55, curl: -6, nod: -22, legs: narrow,
+        hips: [-31, 77], lean: 59, curl: -6, nod: -24, legs: narrow,
       }, 5))),
       say('Jump up tall onto your toes and lift your shoulders to your ears, arms still straight.', beside(DB_TALL, 1)),
       say('Drop under the dumbbells and whip your elbows forward. Catch them on your shoulders, knees a quarter bent.', dbRacked(HIGH)),
@@ -672,13 +719,16 @@ const DUMBBELL: Record<string, Move> = {
     view: 28,
     steps: [
       say('Dumbbells on the floor beside your feet. Bend your knees, push your hips back and grip them, palms facing in, back flat.', swung(hangAt(DB_LOW, 4, 9, 28))),
+      swung(beside(RISING, 4)),
       say('Stand up fast onto your toes, dumbbells close to your legs, arms straight and shoulders lifted.', beside(DB_TALL, 1)),
       say('Whip your elbows forward and catch the dumbbells on your shoulders with soft knees.', dbRacked(HIGH)),
       say('Straighten your legs and stand still for a moment, backside squeezed.', dbRacked(STAND)),
       say('Press both dumbbells straight up until your arms lock. Then lower them to your shoulders, then hips back and down to the floor.', overhead(STAND, -1, 21)),
       dbRacked(STAND),
+      beside({ ...STAND, legs: narrow }, 3),
+      swung(beside(RISING, 4)),
     ],
-    kit: bells([ALONG, ALONG, TILTED, TILTED, ALONG, TILTED]), loop: 'round',
+    kit: bells([ALONG, ALONG, ALONG, TILTED, TILTED, ALONG, TILTED, ALONG, ALONG]), loop: 'round',
     cue: 'Legs and hips bring them to your shoulders. Only then do your arms take over and press.',
     tips: [
       'Set your back flat again every time you go to the floor',
@@ -690,10 +740,11 @@ const DUMBBELL: Record<string, Move> = {
   'db-snatch': {
     view: 42,
     steps: [
-      say('Stand over one dumbbell, feet shoulder-width apart. Hips back, back flat, and grip it in one hand, palm facing you.', {
-        ...swung(hangAt({ hips: [-31, 44], lean: 60, curl: -6, nod: -26, legs: SPLAY }, 11, 9, 5)),
-      }),
-      say('Drive up tall onto your toes. The dumbbell comes up close to your body with your arm still straight.', hang({ ...DB_TALL, legs: { ...heelUp(0, 17, 34), bend: KNEES } }, 14, 12)),
+      say('Stand over one dumbbell, feet shoulder-width apart. Hips back, back flat, and grip it in one hand, palm facing you.',
+        oneDown(swung(hangAt({ hips: [-31, 44], lean: 60, curl: -6, nod: -26, legs: SPLAY }, 11, 9, 5)))),
+      oneDown(swung(hang({ ...RISING, legs: SPLAY }, 9, 6))),
+      say('Drive up tall onto your toes. The dumbbell comes up close to your body with your arm still straight.',
+        oneDown(swung(hang({ ...DB_TALL, legs: { ...heelUp(0, 17, 34), bend: KNEES } }, 14, 12)), FREE)),
       say('Pull your elbow high so the dumbbell keeps climbing close to your chest, and start to drop under it.', {
         hips: [-2, 88], lean: -2, curl: -4, nod: -4, shrug: 3, legs: SPLAY,
         arms: only({ to: [17, 128, 17], bend: [-0.3, 0.7, 1] }),
@@ -701,8 +752,10 @@ const DUMBBELL: Record<string, Move> = {
       say('Punch your hand to the ceiling and land with your arm locked, knees a little bent, feet flat.', oneUp({ ...HIGH, legs: SPLAY }, { upper: [10, 40], lower: [22, 34] })),
       say('Stand up straight with the dumbbell over your shoulder. Then lower it to your shoulder, and to the floor.', oneUp({ ...STAND, legs: SPLAY }, FREE)),
       { ...STAND, legs: SPLAY, arms: only({ to: [16, 148, 21], bend: [0.3, -1, 0.1] }) },
+      oneDown(swung(hang({ ...STAND, legs: SPLAY }, 13, 14)), FREE),
+      oneDown(swung(hang({ ...RISING, legs: SPLAY }, 9, 6))),
     ],
-    kit: bells([ACROSS, ACROSS, ACROSS, ACROSS, ACROSS, ACROSS], true), loop: 'round',
+    kit: bells([ACROSS], true), loop: 'round',
     cue: 'Floor to overhead in one move. The jump sends it up, then you punch under it. It is never a slow press.',
     tips: [
       'Back flat and chest up before every pull',
@@ -714,7 +767,7 @@ const DUMBBELL: Record<string, Move> = {
   'bb-complex': {
     view: 30,
     steps: [
-      say('A complex is several lifts in a row without letting go. In this example, start with the bar over your feet, hands just outside your legs.', floor(CLEAN)),
+      say('A complex is several lifts in a row without letting go. For this one, big rubber plates on, bar over your feet, hands just outside your legs.', floor(CLEAN)),
       knees(CLEAN),
       say('Deadlift: push the floor away and stand up tall with the bar against your thighs.', held(CLEAN)),
       above(CLEAN),
@@ -727,12 +780,13 @@ const DUMBBELL: Record<string, Move> = {
       under(CLEAN, false),
       say('Clean: jump tall, drop under the bar and catch it on the front of your shoulders, elbows high.', racked(HIGH)),
       say('Front squat: sit down between your knees with your chest up and your elbows still high.', racked(LOW)),
-      racked(STAND),
+      ready(STAND),
       passing,
       say('Press: stand up and push the bar overhead until your arms lock. Then lower it to the floor and start again.', overhead(STAND, -1, CLEAN)),
       lowered(CLEAN),
       held(CLEAN),
       above(CLEAN),
+      knees(CLEAN),
     ],
     kit: bar(), loop: 'round',
     cue: 'The bar stays in your hands for the whole round. Choose a weight you can press, as that is the hardest part.',
@@ -770,19 +824,26 @@ function sack(a: V3, b: V3, r: number, [yaw, pitch]: [number, number], bias = 0)
 
 const ASTRIDE: Limb = { to: foot(0, 24), toes: [90, 18], bend: [1, 0.5, 0.7] };
 /** Where the stone's middle is at each step. */
-const STONE: V3[] = [[11, 18.5, 0], [17, 63, 0], [17, 74, 0], [19, 131, 0]];
+const STONE: V3[] = [[11, 18.5, 0], [12, 48, 0], [17, 63, 0], [17, 74, 0], [19, 131, 0]];
 
+/** The sack pulled up to the knees, hips high, on its way to the lap. */
+const SACK_UP: Step = {
+  hips: [-33, 70], lean: 72, curl: -5, nod: -26, legs: { ...ASTRIDE, to: foot(0, 20) },
+  arms: { to: [16, 33, 15], bend: [-0.2, 0.1, 1] },
+};
 /** The sack's middle and the way it lies at each step. */
 const SACK: [V3, V3][] = [
-  [[20, 12.5, 0], [0, 0, 1]], [[13, 66, 0], [0, 0, 1]], [[22, 120, -2], [0, 0, 1]], [[1, 158, -21], [0.97, -0.1, -0.2]],
+  [[20, 12.5, 0], [0, 0, 1]], [[14, 41, 0], [0, 0, 1]], [[13, 66, 0], [0, 0, 1]], [[22, 120, -2], [0, 0, 1]], [[1, 158, -21], [0.97, -0.1, -0.2]],
 ];
 
-const TYRE = { r: 52, far: 120 };
+const TYRE = { r: 52, far: 120, thick: 36 };
 /** A big tyre lying flat, or tipped up by `deg` about its far bottom edge, which is `far` forward. */
-function tyre(deg: number, r = TYRE.r, far = TYRE.far): Solid[] {
+function tyre(deg: number, r = TYRE.r, far = TYRE.far, thick = TYRE.thick): Solid[] {
   const u: V3 = [-Math.cos(deg / DEG), Math.sin(deg / DEG), 0];
   const n: V3 = [Math.sin(deg / DEG), Math.cos(deg / DEG), 0];
-  const c = at([far, 0, 0], [u, r], [n, 13]);
+  // Past upright it stands on its other edge, a tyre's width further on.
+  const edge: V3 = deg > 90 ? at([far + thick, 0, 0], [n, -thick]) : [far, 0, 0];
+  const c = at(edge, [u, r], [n, thick / 2]);
   const side = cross(u, n);
   const tread: Solid[] = [];
   for (let k = 0; k < 18; k++) {
@@ -791,9 +852,9 @@ function tyre(deg: number, r = TYRE.r, far = TYRE.far): Solid[] {
     // The far side of the tread stays behind the tyre.
     if (dot(out, [0.42, 0.15, 0.9]) < 0.25) continue;
     const p = (h: number) => at(c, [out, r + 0.4], [n, h]);
-    tread.push({ t: 'wire', pts: [p(-9), p(9)], r: 0.7, bias: -r * dot(out, [0.42, 0.15, 0.9]) - 9 });
+    tread.push({ t: 'wire', pts: [p(4 - thick / 2), p(thick / 2 - 4)], r: 0.7, bias: -r * dot(out, [0.42, 0.15, 0.9]) - 9 });
   }
-  return [disc(c, n, r, 26, -10), ...tread];
+  return [disc(c, n, r, thick, -10), ...tread];
 }
 
 /** A sled: two runners, a stack of plates, and uprights to push on if wanted. */
@@ -809,10 +870,10 @@ function sled(x: number, uprights: boolean): Solid[] {
 
 /** One leg at the four moments of a driving step: planted under the hips, half-way, pushed out behind, swinging through. */
 const DRIVES: Limb[] = [
-  { ...heelUp(-6, 10, 14), bend: [1, 0.6, 0.15] },
-  { ...heelUp(-38, 10, 26), bend: [1, 0.4, 0.1] },
-  { ...heelUp(-68, 10, 40), bend: [1, 0.2, 0.1] },
-  { to: [-28, 30, 10], toes: [48, 0], bend: [1, 0.7, 0.1] },
+  { ...heelUp(-12, 10, 16), bend: [1, 0.6, 0.15] },
+  { ...heelUp(-46, 10, 28), bend: [1, 0.4, 0.1] },
+  { ...heelUp(-78.5, 10, 40), bend: [1, 0.2, 0.1] },
+  { to: [-34, 30, 10], toes: [48, 0], bend: [1, 0.7, 0.1] },
 ];
 
 /** The same going backwards: reaching behind on the ball of the foot, heel down, straightening, stepping back. */
@@ -823,14 +884,18 @@ const BACKWARD: Limb[] = [
   { to: [-6, 15, 10], toes: [80, 0], bend: [1, 0.5, 0.2] },
 ];
 
-/** Hand over hand on a rope: `right` is the hand that starts out in front; at 1 it is half-way back and the other is reaching past. */
-function pulling(right: boolean, half: 0 | 1): Step {
-  const out: Limb = half ? { to: [34, 98, 8], bend: [-0.8, -0.6, 0.5] } : { to: [47, 98, 4], bend: [-0.3, -1, 0.5] };
-  const back: Limb = half ? { to: [38, 114, 9], bend: [-0.5, -0.6, 0.8] } : { to: [8, 97, 14], bend: [-1, 0.1, 0.4] };
+/**
+ * Hand over hand on a rope. `right` is the hand that pulls. First it is far out
+ * in front with the body tipped after it; then the body has sat back, that hand
+ * is at the hip, and the other has let go to reach past it.
+ */
+function pulling(right: boolean, back: boolean): Step {
+  const pulls: Limb = back ? { to: [-6, 93, 20], bend: [-1, 0.1, 0.4] } : { to: [55, 97, 4], bend: [-0.3, -1, 0.5] };
+  const other: Limb = back ? { to: [17, 112, 9], bend: [-0.5, -0.8, 0.6] } : { to: [2, 92, 17], bend: [-1, 0.1, 0.4] };
   return {
-    hips: [-15, 76], lean: half ? 8 : 15, curl: -5, nod: -4, twist: (right ? 1 : -1) * (half ? 0 : 9),
+    ...(back ? { hips: [-22, 73], lean: -10, curl: -4, nod: 4 } : { hips: [-15, 76], lean: 25, curl: -5, nod: -10 }), twist: (right ? 1 : -1) * (back ? -8 : 9),
     legs: { r: { to: foot(-22, 14), bend: [1, 0.5, 0.4] }, l: { to: foot(16, 13), bend: [1, 0.5, 0.3] } },
-    arms: right ? { r: out, l: back } : { r: back, l: out },
+    arms: right ? { r: pulls, l: other } : { r: other, l: pulls },
   };
 }
 
@@ -847,6 +912,10 @@ const STRONG: Record<string, Move> = {
         hips: [-32, 51.5], lean: 78, curl: -4, nod: -24, legs: ASTRIDE,
         arms: { to: [12, 5.5, 14], bend: [-0.2, 0.3, 1] },
       }),
+      {
+        hips: [-33, 71], lean: 74, curl: -4, nod: -26, legs: ASTRIDE,
+        arms: { to: [14, 33, 14], bend: [-0.2, 0.3, 1] },
+      },
       say('Squeeze it to you and pull it up past your knees, then sit back and rest the stone on your thighs.', {
         hips: [-25, 41], lean: 26, curl: -3, nod: -4, legs: ASTRIDE,
         arms: { to: [29, 52, 8], bend: [0.1, -0.5, 1] },
@@ -877,6 +946,7 @@ const STRONG: Record<string, Move> = {
         hips: [-29, 45], lean: 72, curl: -5, nod: -26, legs: { ...ASTRIDE, to: foot(0, 20) },
         arms: { to: [21, 4.5, 15], bend: [-0.2, 0.1, 1] },
       }),
+      SACK_UP,
       say('Pull it up close and sit back so it rests on your thighs. Wrap your arms further round it.', {
         hips: [-25, 41], lean: 26, curl: -4, nod: -4, legs: { ...ASTRIDE, to: foot(0, 20) },
         arms: { to: [23, 57, 13], bend: [0, -0.4, 1] },
@@ -893,7 +963,7 @@ const STRONG: Record<string, Move> = {
     kit: (_, i) => {
       const j = Math.floor(i + 1e-6);
       const t = Math.max(0, i - j);
-      const [p, q] = [SACK[j], SACK[Math.min(j + 1, 3)]];
+      const [p, q] = [SACK[j], SACK[Math.min(j + 1, 4)]];
       const c = mix3(p[0], q[0], t);
       const d = arc(p[1], q[1], t);
       return sack(at(c, [d, -19]), at(c, [d, 19]), 11.5, [34, 8], -3);
@@ -910,14 +980,14 @@ const STRONG: Record<string, Move> = {
   'tire-flip': {
     view: [22, 9],
     steps: [
-      say('Feet back, chest against the tyre, hips low and back flat. Work your fingers under the edge, hands wider than your knees.', {
-        hips: [-34, 44], lean: 73, curl: -5, nod: -32, legs: { ...heelUp(-37, 13, 16), bend: [1, 0.3, 0.6] },
-        arms: { to: [25, 5, 25], bend: [-0.6, 0, 1] },
+      say('Feet back, chest and shoulders leaning on the tyre, hips low, back flat. Fingers under the edge, palms up, arms straight and wider than your knees.', {
+        hips: [-25, 43], lean: 78, curl: -5, nod: -34, legs: { ...heelUp(-42, 14, 20), bend: [1, 0.3, 0.6] },
+        arms: { to: [19, 4, 43], bend: [-0.6, 0, 1] },
       }),
       say('Drive forward and up through your legs, pushing with your chest, as if to shove the tyre away. Arms stay long.', {
-        hips: [-10, 70], lean: 50, curl: -5, nod: -22,
+        hips: [0, 63.7], lean: 52, curl: -5, nod: -22,
         legs: { r: { ...heelUp(-52, 12, 38), bend: [1, 0.3, 0.2] }, l: { to: foot(-10, 12), bend: [1, 0.4, 0.2] } },
-        arms: { to: [38, 53, 25], bend: [-0.6, -0.5, 1] },
+        arms: { to: [28, 43, 41], bend: [-0.6, -0.3, 1] },
       }),
       say('When it reaches your hips, step in and drive one knee into it. Turn your hands over so they push, not pull.', {
         hips: [48, 86], lean: 25, curl: -5, nod: -8,
@@ -935,11 +1005,11 @@ const STRONG: Record<string, Move> = {
         arms: { to: [138, 104, 19], bend: [-0.2, -1, 0.5], open: true, fingers: [130] },
       },
     ],
-    kit: (_, i) => tyre(i > 4 ? 142 : track([0, 33, 66, 99, 126].map((d): V3 => [d, 0, 0]), i)[0]),
+    kit: (_, i) => tyre(i > 4 ? 142 : track([0, 25, 66, 99, 126].map((d): V3 => [d, 0, 0]), i)[0]),
     loop: 'again', arrows: ['hands'],
     cue: 'Push it forward and up like a rugby scrum. It is not a deadlift, and your arms must not curl it.',
     tips: [
-      'Keep your arms long until the tyre is at your hips',
+      'Check nobody and nothing is on the far side before you start',
       'Feel your legs doing the work, chest pressed to the tyre',
       'If it starts to fall back, let go and step well away',
     ],
@@ -975,7 +1045,7 @@ const STRONG: Record<string, Move> = {
       const end = at(b.armL.c, [u, -7]);
       const head = at(end, [u, 84]);
       return [
-        ...tyre(0, 42, 104), rod(end, head, 1.5),
+        ...tyre(0, 42, 104, 26), rod(end, head, 1.5),
         // The head lies across the handle and lands face down.
         { t: 'disc', c: head, axis: unit(cross(u, ACROSS)), r: 5, thick: 17, bias: 2 },
       ];
@@ -996,9 +1066,9 @@ const STRONG: Record<string, Move> = {
       ...(k === 2 ? { say: 'Drive that leg out straight behind you as the other knee comes through. Short, hard steps, and stay low.' } : {}),
       hips: [-12, k % 2 ? 78 : 77], lean: 46, curl: -4, nod: -18,
       legs: { r: DRIVES[k], l: DRIVES[(k + 2) % 4] },
-      arms: { to: [73, 96, 23], bend: [-0.2, -1, 0.3] },
+      arms: { to: [76.8, 97, 23], bend: [-0.2, -1, 0.3] },
     })),
-    kit: () => sled(75, true),
+    kit: () => sled(79, true),
     loop: 'round', arrows: ['feet'],
     cue: 'Push the floor away behind you. The sled moves because your legs straighten, not because your arms push.',
     tips: [
@@ -1034,10 +1104,10 @@ const STRONG: Record<string, Move> = {
   'sled-pull': {
     view: [20, 8],
     steps: [
-      say('Face the sled with the rope tight. One foot ahead, knees bent, hips back, back flat. Reach out with one hand.', pulling(true, 0)),
-      pulling(true, 1),
-      say('Lean back and pull that hand to your hip while the other reaches out to take the rope. Hand over hand until it arrives.', pulling(false, 0)),
-      pulling(false, 1),
+      say('Face the sled with the rope tight. One foot ahead, knees bent, hips back, back flat. Reach out with one hand.', pulling(true, false)),
+      say('Lean back and pull that hand to your hip while the other reaches out to take the rope. Hand over hand until it arrives.', pulling(true, true)),
+      pulling(false, false),
+      pulling(false, true),
     ],
     kit: (b, i) => {
       const near = [b.armR.c, b.armL.c].sort((p, q) => p[0] - q[0]);
@@ -1079,7 +1149,9 @@ interface Load {
   arms: (p: Trunk) => Pair;
   /** Getting hold of it, before standing up. */
   pick: Step[];
-  /** What to say for each of those, then standing up, setting off, and stopping. */
+  /** On the way up from the first of those. */
+  rising?: Step;
+  /** What to say for each of the first, then standing up, setting off, and stopping. */
   words: string[];
   out?: number;
   /** Hips this much lower than walking free. */
@@ -1087,13 +1159,13 @@ interface Load {
   body?: Partial<Trunk>;
 }
 /** Picked up once, then walking on the spot under the load, body tall and level. */
-function carry({ arms, pick, words, out = 9, low = 0, body = {} }: Load): Pick<Move, 'steps' | 'loop' | 'rep' | 'arrows'> {
+function carry({ arms, pick, rising, words, out = 9, low = 0, body = {} }: Load): Pick<Move, 'steps' | 'loop' | 'rep' | 'arrows'> {
   const leg = paces(out);
   const still: Trunk = { hips: [0, 92 - low], lean: 1, curl: -5, ...body, legs: { to: foot(0, out + 2), bend: [1, 0.5, 0.2] } };
   const [up, go, stop] = words.slice(pick.length);
   return {
     steps: [
-      ...pick.map((p, k) => say(words[k], p)),
+      ...pick.flatMap((p, k) => [say(words[k], p), ...(k === 0 && rising ? [rising] : [])]),
       say(up, { ...still, arms: arms(still) }),
       ...leg.map((_, k): Step => {
         const p: Trunk = {
@@ -1103,7 +1175,7 @@ function carry({ arms, pick, words, out = 9, low = 0, body = {} }: Load): Pick<M
         return { ...(k === 0 ? { say: go } : k === 2 ? { say: stop } : {}), ...p, arms: arms(p) };
       }),
     ],
-    loop: 'round', rep: pick.length + 1, arrows: [],
+    loop: 'round', rep: pick.length + (rising ? 2 : 1), arrows: [],
   };
 }
 /** Arms long at the sides. */
@@ -1121,7 +1193,7 @@ const CARRY: Record<string, Move> = {
   'farmers-walk': {
     view: 34,
     ...carry({
-      arms: long(10), pick: [down(4, 9, 28)],
+      arms: long(10), pick: [down(4, 9, 28)], rising: swung(beside(RISING, 4)),
       words: [
         'Put a heavy dumbbell on the floor beside each foot. Bend your knees, push your hips back and grip them, back flat, chest up.',
         'Push through your legs to stand up tall, arms long, a weight on each side. Never pick them up with a bent back.',
@@ -1141,7 +1213,7 @@ const CARRY: Record<string, Move> = {
   'kb-farmers-carry': {
     view: 50,
     ...carry({
-      arms: long(12), pick: [down(3, 23, 29, { hips: [-30, 52], lean: 52 })],
+      arms: long(12), pick: [down(3, 23, 29, { hips: [-30, 52], lean: 52 })], rising: swung(beside(RISING, 3, 29)),
       words: [
         'Stand between two kettlebells, one outside each foot. Push your hips back, back flat, and grip the middle of each handle.',
         'Stand up tall by pushing the floor away, and let the bells hang still for a second.',
@@ -1165,7 +1237,7 @@ const CARRY: Record<string, Move> = {
         const a = shoulderOf(p).armR.a;
         return { to: [a[0] + 1, a[1] - Math.sqrt(REACH * REACH - 14.5 ** 2), 32], bend: [-0.5, 0, 1] };
       },
-      pick: [down(2, 18.5, 32, { hips: [-30, 47], lean: 50 })],
+      pick: [down(2, 18.5, 32, { hips: [-30, 47], lean: 50 })], rising: swung(beside(RISING, 2, 32)),
       words: [
         'Stand in the middle of the frame, feet under your hips. Bend your knees and hips and grip the side handles, back flat.',
         'Push the floor away and stand up tall with your arms straight.',
@@ -1186,7 +1258,7 @@ const CARRY: Record<string, Move> = {
     view: 46,
     ...carry({
       arms: () => only({ upper: [2, 10], lower: [3, 10] }, { upper: [0, 20], lower: [6, 16] }),
-      pick: [(p => ({ ...p, arms: only((p.arms as { r: Limb }).r, { upper: [20, 26], lower: [40, 16] }) }))(down(4, 9, 28))],
+      pick: [oneDown(down(4, 9, 28))], rising: oneDown(swung(beside(RISING, 4))),
       words: [
         'Put one heavy dumbbell on the floor beside one foot. Bend your knees, hips back, back flat, and grip it as you would a suitcase.',
         'Stand up straight, with your other hand empty. Bring your shoulders level before you move.',
@@ -1237,6 +1309,7 @@ const CARRY: Record<string, Move> = {
         hips: [-27, 80], lean: 64, curl: -6, nod: -24, legs: { ...WIDE, to: foot(0, 24) },
         arms: { to: [-13, 59, 9.5], bend: [0.2, 0, 1] },
       })],
+      rising: swung({ ...UP, legs: { ...WIDE, to: foot(0, 24) }, arms: { to: [22, 110, 14], bend: [-1, -0.4, 0.3] } }),
       words: [
         'Stand behind two light kettlebells, feet wide. Hips back, back flat, take one in each hand and swing them between your legs.',
         'Snap up tall and guide them to your shoulders. Fists under your chin, elbows by your ribs, bells resting on your forearms.',
@@ -1245,7 +1318,7 @@ const CARRY: Record<string, Move> = {
       ],
     }),
     kit: (b, i) => {
-      const how: Sits[] = ['fling', ...Array<Sits>(6).fill('rack')];
+      const how: Sits[] = ['fling', 'fling', ...Array<Sits>(6).fill('rack')];
       return [...bell(b.armR, how, i), ...bell(b.armL, how, i, -1)];
     },
     cue: 'The weight wants to pull you forward. Stay upright and do not lean back to hold it up.',
@@ -1307,6 +1380,7 @@ const CARRY: Record<string, Move> = {
           arms: { to: [23, 57, 13], bend: [0, -0.4, 1] },
         },
       ],
+      rising: SACK_UP,
       words: [
         'Bag on the floor against your shins, feet wide. Push your hips back, back flat, and get your hands right underneath it.',
         'Pull it up close and sit back so it rests on your thighs. Get both arms right round it.',
@@ -1316,13 +1390,13 @@ const CARRY: Record<string, Move> = {
       ],
     }),
     kit: (b, i) => {
-      const j = Math.min(Math.floor(i + 1e-6), 2);
-      const spot = (k: number) => (k < 2 ? SACK[k] : hugged(b));
-      const [p, q] = [spot(j), spot(Math.min(j + 1, 2))];
-      const t = j < 2 ? i - j : 0;
+      const j = Math.min(Math.floor(i + 1e-6), 3);
+      const spot = (k: number) => (k < 3 ? SACK[k] : hugged(b));
+      const [p, q] = [spot(j), spot(Math.min(j + 1, 3))];
+      const t = j < 3 ? i - j : 0;
       const c = mix3(p[0], q[0], t);
       const d = arc(p[1], q[1], t);
-      return sack(at(c, [d, -18]), at(c, [d, 18]), 12.3, [32, 10], j < 1 ? -3 : -6);
+      return sack(at(c, [d, -18]), at(c, [d, 18]), 12.3, [32, 10], j < 2 ? -3 : -6);
     },
     cue: 'Hold it high on your chest. The lower it slides, the more your back has to do.',
     tips: [
@@ -1402,9 +1476,9 @@ const GET_UP: Move = {
   arrows: ['hips'],
   cue: 'The arm holding the bell stays straight and points at the ceiling from the first moment to the last.',
   tips: [
-    'Watch the bell until you are up on one knee',
     'Learn it with a shoe balanced on your fist before using a bell',
     'If it tips, let it fall away from you and roll the other way',
+    'To finish, bell to your chest in both hands, roll onto your side',
   ],
   breathe: 'Breathe out as you move, then take a full breath in at each position before the next.',
 };
@@ -1465,16 +1539,16 @@ const CALF: { r: Limb; l: Limb } = {
 };
 /** On hands and knees with the near hand behind the head, chest turned: + towards the floor, - open to the near side. */
 function turning(twist: number): Step {
-  const p: Trunk = { hips: [0, 48.6], lean: twist > 0 ? 86 : 78, curl: -4, nod: -4, twist, legs: FOURS_LEGS };
+  const p: Trunk = { hips: [0, 48.6], lean: twist > 0 ? 84 : 65.5, curl: twist > 0 ? -4 : -10, nod: -4, twist, legs: FOURS_LEGS };
   return { ...p, arms: { r: behindHead(p), l: { to: [48, 4, 12], bend: [-1, 0, 0.5], open: true, fingers: [90] } } };
 }
 
-/** Both arms up, the near hand held at the wrist by the far one, and the whole body bent over to the near side. */
+/** Both arms up, the far hand held at the wrist by the near one, and the whole body bent over to the near side. */
 function sideways(k: number): Step {
   const p: Trunk = { hips: [0, 92 - k * 0.5, -7 * k], tip: -5 * k, side: -26 * k, curl: -4, shrug: 3, legs: { to: foot(0, 13) } };
   const b = shoulderOf(p);
   const hold = (up: number): V3 => at(b.neck, [b.top[0], up]);
-  const [r, l] = [hold(56), hold(49)];
+  const [r, l] = [hold(49), hold(56)];
   return { ...p, arms: { r: { to: r, bend: [0.1, 0, 1] }, l: { to: [l[0], l[1], -l[2]], bend: [0.1, 0, 1] } } };
 }
 const FLAT_LEG: Limb = { to: [84, 7, 10], toes: [168, 6], bend: [0, 1, 0] };
@@ -1483,8 +1557,8 @@ const STRETCH: Record<string, Move> = {
   stretching: {
     view: [76, 8], rep: 1,
     steps: [
-      say('One example of many, a standing side stretch. Feet hip-width apart, arms straight up, one hand holding the other wrist.', sideways(0)),
-      say('Reach up long, then bend straight to one side until you feel a gentle pull from hip to armpit. Hold 20 to 30 seconds, then swap.', sideways(1)),
+      say('One example of many, a standing side stretch. Feet hip-width apart, both arms straight up, your right hand holding your left wrist.', sideways(0)),
+      say('Reach up long, then bend straight to the right until you feel a gentle pull from left hip to armpit. Hold 20 to 30 seconds, then swap hands and sides.', sideways(1)),
     ],
     cue: 'Ease in until you feel a mild pull, then stay there. No bouncing, and it should never hurt.',
     tips: [
@@ -1501,7 +1575,7 @@ const STRETCH: Record<string, Move> = {
         hips: [-12, 25], lean: -88, curl: -2, nod: 16, legs: { to: foot(38, 13), bend: [0.4, 1, 0.2] },
         arms: { to: [-84, 32, 6], bend: [0.6, 0.8, 1] },
       }),
-      say('Push with your feet so the roller travels slowly up to the tops of your shoulders, then back down. Keep going for a minute.', {
+      say('Bend your knees to pull yourself towards your feet, so the roller travels up to the tops of your shoulders. Push with your feet to roll back. Keep going for a minute.', {
         hips: [10, 24], lean: -86, curl: -2, nod: 16, legs: { to: foot(38, 13), bend: [0.4, 1, 0.2] },
         arms: { to: [-62, 32.5, 6], bend: [0.6, 0.8, 1] },
       }),
@@ -1524,7 +1598,7 @@ const STRETCH: Record<string, Move> = {
         arms: { to: [68, 4, 19], bend: [-1, 0, 0.5], open: true, fingers: [90] },
       }),
       say('Push the floor away and lift your hips up and back into an upside-down V. Hold for five slow breaths, then lower your knees.', {
-        hips: [-1, 80], lean: 136, curl: -5, nod: -4, legs: { ...heelUp(-48, 10, 24), bend: [1, 0.2, 0] },
+        hips: [-3.6, 82.3], lean: 136, curl: -5, nod: -4, legs: { ...heelUp(-48, 10, 24), bend: [1, 0.2, 0] },
         arms: { to: [68, 4, 19], bend: [-0.4, 0.6, 1], open: true, fingers: [90] },
       }),
     ],
@@ -1630,8 +1704,8 @@ const STRETCH: Record<string, Move> = {
         arms: { r: { to: [54, 4, -2], bend: [-1, 0, 0.6], open: true, fingers: [90] }, l: { to: [54, 4, 20], bend: [-1, 0, 0.6], open: true, fingers: [90] } },
       }),
       say('Drop the elbow next to your front foot down towards the floor as far as it goes, and let your hips sink.', {
-        hips: [8, 34], lean: 84, curl: -2, nod: -8, tip: -5, legs: { r: LUNGE_FRONT, l: LUNGE_BACK },
-        arms: { r: { upper: [-12, -8], lower: [84, -30], open: true }, l: { to: [54, 4, 20], bend: [-0.8, 0.4, 0.8], open: true, fingers: [90] } },
+        hips: [8, 31], lean: 88, curl: -2, nod: -10, tip: -5, legs: { r: LUNGE_FRONT, l: LUNGE_BACK },
+        arms: { r: { to: [76, 4, -4], bend: [-0.7, -1, -0.9], open: true, fingers: [90] }, l: { to: [54, 4, 20], bend: [-0.8, 0.4, 0.8], open: true, fingers: [90] } },
       }),
       say('Turn your chest towards your front leg and reach that same arm up to the ceiling. Follow your hand with your eyes.', {
         hips: [8, 38], lean: 68, curl: -5, twist: -72, nod: -6, legs: { r: LUNGE_FRONT, l: LUNGE_BACK },
@@ -1677,7 +1751,7 @@ const STRETCH: Record<string, Move> = {
     view: [38, 14],
     steps: [
       say('On your hands and knees, put one hand behind your head. Turn that elbow down towards the opposite arm.', turning(22)),
-      say('Turn your chest open until the elbow points at the ceiling, or as far as it goes. Pause, turn back, eight times, then swap.', turning(-58)),
+      say('Turn your chest open until the elbow points at the ceiling, or as far as it goes. Pause, turn back, eight times, then swap.', turning(-52)),
     ],
     arrows: ['chest'],
     cue: 'Only your upper back turns. Your hips stay still and level, as if a cup of tea were balanced on them.',

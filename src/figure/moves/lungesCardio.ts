@@ -744,7 +744,7 @@ const depthJump = (w: Words): Move => {
 };
 
 const tuckJump = (w: Words): Move => ({
-  view: 28,
+  view: 28, loop: 'round',
   steps: [
     { ...dip(0, ARMS_BACK), say: w.says[0] },
     proud({
@@ -755,6 +755,9 @@ const tuckJump = (w: Words): Move => ({
       say: w.says[2], hips: [0, 128], lean: 12, arms: { upper: [22, 18], lower: [78, -8], open: true },
       legs: { to: [29, 106, 9], toes: [74, 2], bend: [0.4, 1, 0.1] },
     }),
+    // Legs long again before the feet meet the floor.
+    proud({ hips: [0, 104], lean: 6, arms: { upper: [50, 14], lower: [80, 0], open: true }, legs: { to: [2, 25, 11], toes: [58, 2], bend: [1, 0.2, 0.1] } }),
+    { ...dip(0, ARMS_AHEAD), say: w.says[3] },
   ],
   cue: w.cue, tips: w.tips, breathe: w.breathe, arrows: ['hips'],
 });
@@ -762,10 +765,11 @@ const tuckJump = (w: Words): Move => ({
 const pogo = (w: Words): Move => {
   const arms: Limb = { upper: [-6, 10], lower: [74, 2] };
   return {
-    view: 24,
+    view: 24, loop: 'round',
     steps: [
       proud({ say: w.says[0], hips: [-1, 95.5], lean: 2, arms, legs: { ...heelUp(0, 9, 14), bend: [1, 0, 0] } }),
       proud({ say: w.says[1], hips: [0, 114], lean: 2, arms: { upper: [6, 10], lower: [84, 2] }, legs: { upper: [2, 0], lower: [-3, 0], toes: [66, 2] } }),
+      proud({ say: w.says[2], hips: [-2, 93.5], lean: 3, arms: { upper: [-12, 10], lower: [70, 2] }, legs: { ...heelUp(0, 9, 11), bend: [1, 0, 0] } }),
     ],
     cue: w.cue, tips: w.tips, breathe: w.breathe, arrows: ['feet'],
   };
@@ -814,8 +818,9 @@ const jumpRope = (w: Words): Move => {
     steps: [
       proud({ say: v.says[0], hips: [-1, 93], lean: 2, arms: ROPE_ARMS, legs: { ...heelUp(0, 7, 12), bend: [1, 0, 0] } }),
       proud({ say: v.says[1], hips: [0, 103], lean: 2, arms: ROPE_ARMS, legs: { to: [-2, 22, 7], toes: [62, 2], bend: [1, 0, 0] } }),
+      proud({ say: v.says[2], hips: [-3, 90.5], lean: 4, arms: ROPE_ARMS, legs: { ...heelUp(0, 7, 12), bend: [1, 0, 0] } }),
     ],
-    kit: (b, t) => skippingRope(b, t / 2),
+    kit: (b, t) => skippingRope(b, t <= 1 ? t / 2 : t <= 2 ? 0.5 + (t - 1) * 0.27 : 0.77 + (t - 2) * 0.23),
     cue: w.cue, tips: w.tips, breathe: w.breathe, arrows: [],
   }, (b, t) => (t < 0.4 ? under(b) : skippingRope(b, 0.75)));
 };
@@ -829,8 +834,9 @@ const doubleUnders = (w: Words): Move => {
       proud({ say: w.says[0], hips: [-4, 89], lean: 5, arms: ROPE_ARMS, legs: { ...heelUp(0, 7, 12), bend: [1, 0, 0] } }),
       { ...air, say: w.says[1] },
       { ...air, say: w.says[2] },
+      proud({ say: w.says[3], hips: [-6, 86], lean: 8, arms: ROPE_ARMS, legs: { ...heelUp(0, 7, 10), bend: [1, 0, 0] } }),
     ],
-    kit: (b, t) => skippingRope(b, t <= 1 ? t / 2 : t <= 2 ? t - 0.5 : 1.5 + (t - 2) / 2),
+    kit: (b, t) => skippingRope(b, t <= 1 ? t / 2 : t <= 2 ? t - 0.5 : t <= 3 ? 1.5 + (t - 2) * 0.27 : 1.77 + (t - 3) * 0.23),
     cue: w.cue, tips: w.tips, breathe: w.breathe, arrows: [],
   };
 };
@@ -882,13 +888,13 @@ const cone = (x: number, z: number): Solid[] => [
 const shuttle = (w: Words): Move => {
   const line = 78;
   const run = proud({ ...SPRINT.b, lean: 16 }) as Step;
-  /** Half turned already, low, outside foot by the line and that hand down to it. */
+  /** Half turned already, hips low but both knees off the floor, near foot flat by the line and that hand down to it. */
   const touch: Step = {
-    hips: [28, 40, 0], turn: -45, look: 25, lean: 66, nod: -28, curl: -6,
-    arms: { l: { to: left(line - 4, 5, 20), bend: left(-0.4, 0.2, -1), open: true }, r: { upper: [-70, 14], lower: [-40, 10], open: true } },
+    hips: [28, 48, 0], turn: -45, look: 25, lean: 71, side: 12, nod: -28, curl: -6,
+    arms: { l: { to: left(line - 4, 9, 18), bend: left(-0.4, 0.2, -1), open: true }, r: { upper: [-70, 14], lower: [-40, 10], open: true } },
     legs: {
       l: { to: left(line - 14, 8, -4), toes: [90, 0], bend: left(1, 0.5, 0) },
-      r: { to: [-36, 19, 16], toes: [30, 0], bend: [1, -0.3, 0.2] },
+      r: { to: [-46, 21, 16], toes: [30, 0], bend: [1, 0.2, 0.2] },
     },
   };
   return {
@@ -913,7 +919,7 @@ function swapX(p: Step): Step {
   });
   const { arms, legs } = p as { arms: { r: Limb; l: Limb }; legs: { r: Limb; l: Limb } };
   return {
-    ...p, hips: [-p.hips[0], p.hips[1], p.hips[2] ?? 0], turn: 180 - (p.turn ?? 0), look: -(p.look ?? 0),
+    ...p, hips: [-p.hips[0], p.hips[1], p.hips[2] ?? 0], turn: 180 - (p.turn ?? 0), look: -(p.look ?? 0), side: -(p.side ?? 0),
     arms: { r: f(arms.l), l: f(arms.r) }, legs: { r: f(legs.l), l: f(legs.r) },
   };
 }
@@ -982,10 +988,10 @@ const getOn = (hub: [number, number], says: string[], hand: V3): Step[] => {
   return [
     proud({
       say: says[0], hips: [-6, 92.5, -34], nod: 16, legs: { r: { ...flat(-4, 9), to: [-4, 8, -25] }, l: { ...flat(-4, 9), to: left(-4, 8, -43) } },
-      arms: { r: { to: [6, 101, -8], bend: [-1, -0.3, 0.2], open: true, fingers: [90] }, l: HANG },
+      arms: { r: { to: [6, 105, -8], bend: [-1, -0.3, 0.2], open: true, fingers: [90] }, l: HANG },
     }),
     proud({
-      say: says[1], hips: [-10, 103, -8], lean: 26, arms: { r: grip(hand[2]), l: grip(hand[2]) },
+      say: says[1], hips: [-10, 107, -8], lean: 26, arms: { r: grip(hand[2]), l: grip(hand[2]) },
       legs: { l: low, r: { to: [-66, 112, 16], toes: [20, 10], bend: [0.6, 0.2, 1] } },
     }),
   ];
@@ -997,11 +1003,11 @@ const stationaryBike = (words: Words): Move => {
   return aboard(getOn(hub, ready, [47, 122, 19]), {
     view: 24, loop: 'round',
     steps: pedalling({
-      hub, body: { hips: [-4, 109], lean: 18, nod: -6 },
+      hub, body: { hips: [-4, 113], lean: 18, nod: -6 },
       arms: () => ({ to: [47, 122, 19], bend: [-0.6, -1, 0.3] }),
     }, w.says),
     kit: b => [
-      ...bikeFrame(hub, [-6, 96], 52),
+      ...bikeFrame(hub, [-6, 100], 52),
       disc([60, 34, 0], Z, 21, 7, -6),
       ...cranks(b, hub),
       // Handlebar with a screen above it.
@@ -1029,11 +1035,11 @@ const assaultBike = (words: Words): Move => {
   return aboard(getOn(hub, ready, hand(90)), {
     view: 24, loop: 'round',
     steps: pedalling({
-      hub, body: { hips: [-4, 109], lean: 12, nod: -4 },
+      hub, body: { hips: [-4, 113], lean: 17, nod: -6 },
       arms: a => ({ to: hand(a), bend: [-0.6, -1, 0.35] }),
     }, w.says),
     kit: (b, t) => [
-      ...bikeFrame(hub, [-6, 96], 62),
+      ...bikeFrame(hub, [-6, 100], 62),
       // The fan in its cage.
       ring(fan, 36, 1.3, -14), ring(fan, 31, 0.6, -14), ring(fan, 8, 0.9, -13),
       ...Array.from({ length: 10 }, (_, i): Solid => {
@@ -1312,7 +1318,7 @@ const skiErg = (w: Words): Move => {
     steps: [
       proud({ say: w.says[0], hips: [0, 92.5], lean: 5, nod: -4, arms: { to: [37, 183, 15], bend: [0.1, -1, 0.5] }, legs: flat(0, 11) }),
       { say: w.says[1], hips: [-12, 85], lean: 28, curl: -2, nod: -8, arms: { to: [33, 124, 16], bend: [-0.4, -1, 0.7] }, legs: flat(0, 11) },
-      { say: w.says[2], hips: [-22, 77], lean: 44, curl: -5, nod: -18, arms: { to: [-6, 66, 23], bend: [-1, 0.4, 0.5] }, legs: flat(0, 11) },
+      { say: w.says[2], hips: [-22, 77], lean: 44, curl: -5, nod: -18, arms: { to: [-15, 64, 25], bend: [-1, 0.4, 0.5] }, legs: flat(0, 11) },
     ],
     kit: b => [
       post([72, 4, 0], [72, 212, 0], 4, -30), pad([-26, 2, 0], [80, 2, 0], 4, 60, Y, -90),
@@ -1446,9 +1452,9 @@ const swimming = (w: Words): Move => {
     ...base, front: [0, -1, -0.45], nod: -8, legs: legs(true),
     arms: { r: { upper: [96, 2], lower: [86, 0], open: true }, l: { upper: [-86, 12], lower: [-74, 4], open: true } },
   };
-  // Right hand pulls back under the chest, left elbow comes high over the water.
+  // Right hand pulls back under the chest, left elbow comes high over the water, so the left shoulder is the higher one.
   const b: Step = {
-    ...base, front: [0, -1, 0.2], nod: -8, legs: legs(false),
+    ...base, front: [0, -1, -0.4], nod: -8, legs: legs(false),
     arms: { r: { upper: [38, 26], lower: [-14, -14], open: true }, l: { upper: [-172, 38], lower: [66, 14], open: true } },
   };
   const other = (p: Step): Step => ({ ...swap(p), front: [0, -1, -p.front![2]] });
@@ -1513,16 +1519,20 @@ const circuit = (w: Words): Move => {
   });
   const high = press([-12, 43], 73.5, 16, [-1, 0, 0.6]);
   const low = lungeLow(-14);
+  // Up off the floor, hands on hips: between the push-ups and the lunges, and again before the next squat.
+  const stand = proud({ hips: [0, 92.5], arms: { to: [3, 101.5, 17], bend: [-0.5, 0, 1] }, legs: { to: foot(0, 12), toes: [90, 8], bend: [1, 0.2, 0.1] } }) as Step;
   return {
     view: [24, 12], loop: 'round',
     steps: [
       proud({ say: w.says[0], hips: [-26, 54], lean: 36, nod: -12, arms: ARMS_AHEAD, legs: { to: foot(0, 14), toes: [90, 14], bend: [1, 0.3, 0.3] } }),
-      proud({ ...low, say: w.says[1], arms: { to: [low.hips[0] + 3, low.hips[1] + 9, 17], bend: [-0.5, 0, 1] } }),
       crouch,
-      { ...high, say: w.says[2] },
-      { ...press([-9, 25], 85.7, 8, [-1, 0.3, 0.8]), say: w.says[3] },
+      { ...high, say: w.says[1] },
+      { ...press([-9, 25], 85.7, 8, [-1, 0.3, 0.8]), say: w.says[2] },
       high,
       crouch,
+      stand,
+      proud({ ...low, say: w.says[3], arms: { to: [low.hips[0] + 3, low.hips[1] + 9, 17], bend: [-0.5, 0, 1] } }),
+      stand,
     ],
     cue: w.cue, tips: w.tips, breathe: w.breathe, arrows: [],
   };
@@ -1727,7 +1737,7 @@ export const LUNGES_CARDIO: Record<string, Move> = {
   }),
   'smith-bulgarian-split-squat': bulgarian('smith', {
     says: [
-      'A Smith machine\'s bar slides on rails. Put a knee-high bench behind it, set the bar at shoulder height and duck under, bar on your upper back.',
+      'A Smith machine\'s bar slides on rails. Put a knee-high bench behind it, set the bar level with your armpits and duck under, bar on your upper back.',
       'Put one foot a good step ahead and the laces of the other on the bench. Push up a little and twist the bar off its hooks.',
       'Sink straight down until the front thigh is level with the floor. Push up through the whole front foot. Swap legs after the set.',
     ],
@@ -1758,18 +1768,18 @@ export const LUNGES_CARDIO: Record<string, Move> = {
     says: [
       'Set a bar on a rack level with your armpits. Duck under and rest it across your upper back, not your neck, hands wider than your shoulders.',
       'Stand up to lift it off and take three steps back, so there is clear floor in front of you. Stand tall, feet under your hips.',
-      'Take one long step forward, nearly a metre, and put the whole foot down, heel first. The back foot stays put and its heel comes up.',
-      'Drop the back knee to just above the floor, front shin upright. Push off the front foot, back to where you began. Then the other leg.',
+      'Take one long step forward, nearly a metre. The back foot stays put.',
+      'Land heel first, then the whole foot, and drop the back knee to just above the floor, front shin upright. Push off the front foot, back to the start. Then the other leg.',
     ],
     cue: 'Step long. If the front knee goes well past your toes, the step was too short.',
-    tips: ['Chest up, so the bar stays over the middle of your feet', 'To finish, walk the bar back in and lower it on to its hooks', 'You should feel it in the front thigh and that side\'s buttock'],
+    tips: ['Learn it with dumbbells first. Stop with two good reps to spare', 'To finish, walk the bar back in and lower it on to its hooks', 'You should feel it in the front thigh and that side\'s buttock'],
     breathe: 'Breathe in as you step and sink, out as you push back.',
   }),
   'db-lunge': lunge('dumbbells', 1, {
     says: [
       'Stand tall with a dumbbell hanging at each side, palms facing your legs, feet under your hips.',
-      'Take one long step forward, nearly a metre, heel first, then the whole foot. Let the dumbbells hang still.',
-      'Lower until the back knee is just above the floor. Push hard off the front foot, back to standing, and step out with the other leg.',
+      'Take one long step forward, nearly a metre. Let the dumbbells hang still.',
+      'Land heel first, then the whole foot, and lower until the back knee is just above the floor. Push hard off the front foot, back to standing. Then the other leg.',
     ],
     cue: 'Go down, not forwards: chest up and front shin close to upright at the bottom.',
     tips: ['Feet hip width apart, not one behind the other on a line', 'Don\'t swing the dumbbells to help', 'You should feel it in the front thigh and that side\'s buttock'],
@@ -1778,8 +1788,8 @@ export const LUNGES_CARDIO: Record<string, Move> = {
   'reverse-lunge': lunge('dumbbells', -1, {
     says: [
       'Stand tall with a dumbbell hanging at each side, feet under your hips.',
-      'Keep one foot planted. Take a long step straight back with the other, nearly a metre, and land on the ball of that foot.',
-      'Lower the back knee to just above the floor, front shin upright. Push through the planted foot to stand. Then step back with the other leg.',
+      'Keep one foot planted. Reach the other straight back in a long step, nearly a metre.',
+      'Land on the ball of that foot and lower the back knee to just above the floor, front shin upright. Push through the planted foot to stand. Then the other leg.',
     ],
     cue: 'Your weight stays on the front foot the whole time. The back foot only touches down lightly.',
     tips: ['The front foot never lifts, not even the heel', 'Chest up, don\'t fold over the front thigh', 'You should feel it in the front thigh and that side\'s buttock'],
@@ -1922,21 +1932,22 @@ export const LUNGES_CARDIO: Record<string, Move> = {
   }),
   'depth-jump': depthJump({
     says: [
-      'Stand tall on a low, steady box, no higher than your knee, toes near the edge.',
+      'Not for beginners: get box jumps and broad jumps right first. Stand tall on a low, steady box, no higher than your knee, toes near the edge.',
       'Step off with one foot, as if walking off it. Don\'t jump.',
       'Land on both feet at the same moment, balls of the feet first, knees bent, arms back.',
       'Spring straight up at once, as high as you can, arms overhead.',
       'Land softly on bent knees and hold still. Then step back up on the box for the next one.',
     ],
     cue: 'Leave the floor as if it were hot. If you sink low or pause when you land, use a lower box.',
-    tips: ['Knees point over your toes, never inwards', 'Five at most in a set, with a full rest between sets', 'Not for beginners: get box jumps and broad jumps right first'],
+    tips: ['Knees point over your toes, never inwards', 'Five at most in a set, with a full rest between sets', 'You should feel it in your thighs, buttocks and calves'],
     breathe: 'Breathe in before you step off, out as you spring up.',
   }),
   'tuck-jump': tuckJump({
     says: [
       'Stand with your feet hip width apart. Dip into a quarter squat and swing your arms back.',
       'Swing your arms up and jump straight up, pushing right through your toes.',
-      'At the top pull both knees up to your chest. Then drop your legs and land softly, balls of the feet first, knees bent.',
+      'At the top, pull both knees up to your chest.',
+      'Drop your legs and land softly, balls of the feet first, knees bent and over your toes. Steady yourself before the next one.',
     ],
     cue: 'Bring your knees up to your chest, not your chest down to your knees.',
     tips: ['Start with single jumps. Get steady before each one', 'Stop when you can\'t land quietly any more', 'You should feel it in your thighs and stomach'],
@@ -1945,7 +1956,8 @@ export const LUNGES_CARDIO: Record<string, Move> = {
   'pogo-jump': pogo({
     says: [
       'Stand tall on the balls of your feet, heels just off the floor, knees almost straight, elbows bent.',
-      'Bounce straight up off your ankles, toes pulled up a little. Land on the balls of your feet and bounce again at once.',
+      'Bounce straight up off your ankles, legs long, toes pulled up a little.',
+      'Land on the balls of your feet, heels still off the floor, and bounce again at once.',
     ],
     cue: 'The spring comes from your ankles. If your knees bend a lot, you are doing squat jumps.',
     tips: ['Your heels never touch the floor', 'Small, quick bounces, about ten to a set', 'You should feel it in your calves'],
@@ -1969,7 +1981,7 @@ export const LUNGES_CARDIO: Record<string, Move> = {
         'Change legs with a quick, light hop, both feet just off the floor.',
         'Bring the other knee up just as high. Keep going, left and right, for twenty to thirty seconds.',
       ],
-      cue: 'Lift your knees up to your hands. Don\'t lean back to make them look higher.',
+      cue: 'Knee as high as your hip every time. Don\'t lean back to make it look higher.',
       tips: ['Chest up, land on the balls of your feet', 'Quick and quiet, no stamping', 'You should feel it in the fronts of your hips and thighs'],
       breathe: 'Quick, steady breaths in and out. Don\'t hold it.',
     },
@@ -1993,8 +2005,9 @@ export const LUNGES_CARDIO: Record<string, Move> = {
   'jump-rope': jumpRope({
     says: [
       'Stand on the middle of the rope with both feet and pull the handles up beside you. They should reach your armpits.',
-      'Let the rope hang behind your heels, elbows by your ribs, hands level with your hips. Swing it over your head with your wrists.',
-      'As the rope reaches your toes, hop just high enough to let it pass under both feet. Land on the balls of your feet, knees soft.',
+      'Start with the rope behind your heels, elbows by your ribs, hands level with your hips. Swing it over your head with your wrists.',
+      'As the rope reaches your toes, hop just high enough to let it pass under both feet.',
+      'Land on the balls of your feet, knees soft, as the rope comes up behind you. Keep turning it.',
     ],
     cue: 'Turn the rope with your wrists, not your arms. If your hands drift up and out, the rope gets too short.',
     tips: ['Little hops, only a few centimetres high', 'Your upper arms stay still beside your ribs', 'You should feel it in your calves'],
@@ -2004,7 +2017,8 @@ export const LUNGES_CARDIO: Record<string, Move> = {
     says: [
       'The rope goes under you twice in one jump. Skip normally to find a rhythm, then dip your knees slightly and jump higher than usual.',
       'Flick your wrists fast so the rope whips under your feet once as you go up.',
-      'Spin it round and under a second time before you land. Land softly on the balls of your feet, knees soft.',
+      'Spin it round and under a second time while you are still in the air.',
+      'Land softly on the balls of your feet, knees soft. Skip a few ordinary ones, then try again.',
     ],
     cue: 'Jump higher, not wilder: keep your legs nearly straight and let your wrists speed up the rope.',
     tips: ['Hands stay low, just in front of your hips', 'Don\'t kick your heels back or tuck your knees', 'Learn it as three ordinary skips, then one double'],
@@ -2027,7 +2041,7 @@ export const LUNGES_CARDIO: Record<string, Move> = {
     says: [
       'Clip the safety cord to your clothes. Stand with a foot on each side of the belt, hold the rails and start it slowly.',
       'Step on and let go of the rails. Your heel lands first, and the opposite arm swings forward.',
-      'Roll over the whole foot and push off your toes while the other leg swings past. One foot is always on the belt.',
+      'Stand on the whole foot as the other leg swings past, then push off your toes. One foot is always on the belt.',
       'Land on the other heel and carry on. To stop, slow the belt right down, press stop and hold the rails until it is still.',
     ],
     cue: 'Let go of the rails and swing your arms. Hold on only to get on, get off or steady yourself.',
@@ -2038,7 +2052,7 @@ export const LUNGES_CARDIO: Record<string, Move> = {
     says: [
       'Clip the safety cord to your clothes. Stand with a foot on each side of the belt, hold the rails and start it slowly, with no slope.',
       'Step on, then raise the slope with the incline button. Take short steps, heel first, opposite arm forward.',
-      'Push the slope away behind you until that leg is straight. Lean from the ankles a little, never from the waist.',
+      'Stand up over that foot as the other leg swings past, then push the slope away behind you. Lean from the ankles a little, never from the waist.',
       'Land on the other heel and keep climbing. To stop, lower the slope, slow the belt right down, then press stop.',
     ],
     cue: 'Don\'t hang on to the rails: it does half the work for you. If you need them, lower the slope or the speed.',
@@ -2047,7 +2061,7 @@ export const LUNGES_CARDIO: Record<string, Move> = {
   }, { climb: 9, high: 27, more: { lean: 9 } }),
   'curved-treadmill': curvedTreadmill({
     says: [
-      'There is no motor: your feet turn the belt. Step on from the side, stand in the dip and hold the rails. Start with slow, small steps.',
+      'There is no motor: your feet turn the belt. Hold the rails first, then step on from the side into the dip. Start with slow, small steps.',
       'Let go once it rolls smoothly. Land on the rising curve just ahead of your hips.',
       'Pull the belt back under you and push off behind. The further up the front you land, the faster it goes.',
       'Land on the other foot and settle in. To stop, drop back into the dip, take short steps, hold the rails and wait until it is still.',
@@ -2069,7 +2083,7 @@ export const LUNGES_CARDIO: Record<string, Move> = {
   'outdoor-walk': gait(WALK, {
     says: [
       'Stand tall and step out. Your heel lands first, and the opposite arm swings forward.',
-      'Roll over the whole foot and push off from your toes as the other leg swings past. One foot is always on the ground.',
+      'Stand on the whole foot as the other leg swings past, then push off from your toes. One foot is always on the ground.',
       'Land on the other heel and keep a steady, brisk pace. Ease off for the last few minutes.',
     ],
     cue: 'Walk as if you are slightly late for something. That is the difference between exercise and a stroll.',
@@ -2083,7 +2097,7 @@ export const LUNGES_CARDIO: Record<string, Move> = {
       'Strike down under your hips with the other foot. Go for ten to twenty seconds, slow down gently, then walk until you have your breath back.',
     ],
     cue: 'Every sprint should be as fast as the first. When you slow down, rest longer or stop for the day.',
-    tips: ['Elbows bent, hands swing from hip to chin', 'Face and shoulders loose', 'You should feel it in your buttocks and the backs of your thighs'],
+    tips: ['Elbows bent, hands swing from hip to chin', 'New to it? Four runs at three-quarter speed for the first few weeks', 'You should feel it in your buttocks and the backs of your thighs'],
     breathe: 'Breathe hard and freely as you run. Never hold it.',
   }, {
     kit: (_, t) => [
@@ -2137,7 +2151,7 @@ export const LUNGES_CARDIO: Record<string, Move> = {
   }),
   'shuttle-run': shuttle({
     says: [
-      'Mark two lines about ten big steps apart. Run hard from one to the other, leaning forward, arms pumping.',
+      'Jog for five minutes first. Mark two lines about ten big steps apart. Run hard from one to the other, leaning forward, arms pumping.',
       'Take short steps to slow down, turn half side on, drop your hips and touch the line. The foot nearer the line stays flat.',
       'Push off that foot and run back the other way.',
       'Touch the other line, facing the same side as before so both legs share the work. Keep going for the set distance or time.',
@@ -2153,7 +2167,7 @@ export const LUNGES_CARDIO: Record<string, Move> = {
       'Plant the other foot and the other pole. Keep a pace you could hold for an hour, and stop for water.',
     ],
     cue: 'Short steps and a steady rhythm. If you can\'t talk on the way up, you are going too fast.',
-    tips: ['Lean from the ankles, not the waist', 'Going down, bend your knees and shorten your steps', 'You should feel it in your thighs, buttocks and calves'],
+    tips: ['Check the weather, take water, tell someone your route', 'Going down, bend your knees and shorten your steps', 'You should feel it in your thighs, buttocks and calves'],
     breathe: 'Deep, steady breaths in time with your steps.',
   }),
   'rucking': rucking({
@@ -2170,8 +2184,8 @@ export const LUNGES_CARDIO: Record<string, Move> = {
   // ── Machines
   'elliptical': elliptical({
     says: [
-      'Hold the handles and step on to the pedals, whole feet flat. Stand tall. As one foot goes forward, the opposite hand does too.',
-      'Push down and back through the whole foot, pushing one handle and pulling the other.',
+      'Hold the fixed bars in the middle. Step on to the lower pedal first, then the other: they move as you step. Take the moving handles and stand tall, feet flat.',
+      'Push down and back through the whole foot, one handle pushing, one pulling. Opposite hand and foot go forward together.',
       'Now the other foot is in front. The pedals carry your feet round in one smooth loop.',
       'Keep it even, one side after the other. To stop, slow right down, wait until the pedals are still, then step off.',
     ],
@@ -2181,7 +2195,7 @@ export const LUNGES_CARDIO: Record<string, Move> = {
   }),
   'stairmaster': stairmaster({
     says: [
-      'Hold both rails, climb on to one of the lower steps and stand still. Press start and pick the slowest speed.',
+      'This is the moving staircase. Hold both rails, climb on to a low step and stand still. Press start and pick the slowest speed.',
       'Put your whole foot on the next step as it comes down to you.',
       'Push down through that foot and stand up tall on it as the stairs carry you down. Lift the other foot past.',
       'Put it flat on the next step and keep climbing at the speed of the stairs. To stop, press stop and hold on until they are still.',
@@ -2202,12 +2216,12 @@ export const LUNGES_CARDIO: Record<string, Move> = {
   }),
   'versaclimber': versa({
     says: [
-      'Step on to the pedals, strap your feet in and take a handle in each hand, about level with your face.',
+      'Hold the side rails, step on to the pedals and strap your feet in. Get both feet level, then take the handles, about level with your face.',
       'Reach one hand high as the opposite foot comes up.',
-      'Push down with the high foot and pull down with the high hand. The other pair goes up. Keep swapping. To stop, slow down, then step off.',
+      'Push down with the high foot, pull down with the high hand, and keep swapping. To stop, slow down, hold the rails and undo the straps before you step off.',
     ],
     cue: 'Do most of it with your legs. If your arms tire first, you are pulling yourself up instead of pushing.',
-    tips: ['Set the handles so the top hand is just above your head', 'Stand tall, hips close to the machine', 'You should feel it in your thighs, back and shoulders'],
+    tips: ['Some machines pair hand and foot on the same side. Just follow it', 'Stand tall, hips close to the machine', 'You should feel it in your thighs, back and shoulders'],
     breathe: 'Short, steady breaths in time with the strokes. Don\'t hold it.',
   }),
   'jacobs-ladder': jacobsLadder({
@@ -2248,8 +2262,8 @@ export const LUNGES_CARDIO: Record<string, Move> = {
       'Hold the bar, put one foot on the low pedal and swing the other leg over the saddle.',
       'Sit tall, the balls of your feet on the pedals, hands resting lightly on the bar.',
       'Push one pedal forward and down.',
-      'Keep pushing down until that knee is only slightly bent.',
-      'The other foot comes over the top and takes over. Keep the circles smooth. Make it easy for a few minutes before you stop.',
+      'Keep pushing as the pedal comes round.',
+      'At the bottom that knee is only slightly bent. Now the other foot comes over the top and takes over. Go easy for a few minutes before you stop.',
     ],
     cue: 'At the bottom your knee should be slightly bent. If your hips rock from side to side, the saddle is too high.',
     tips: ['Knees go straight up and down, not outwards', 'Sit tall, don\'t lean your weight on your hands', 'You should feel it in the fronts of your thighs'],
@@ -2286,8 +2300,8 @@ export const LUNGES_CARDIO: Record<string, Move> = {
       'Swing a leg over and stand astride the bike, both brakes on. Put one foot on the raised pedal and keep the other on the ground.',
       'Let go of the brakes, push off and sit back on the saddle. Lean forward from the hips, back long, elbows a little bent.',
       'Push one pedal forward and down with the ball of your foot.',
-      'Keep pushing until that knee is only slightly bent.',
-      'The other foot comes over the top and takes over. Use an easy gear and keep your legs turning. To stop, squeeze both brakes gently.',
+      'Keep pushing as the pedal comes round.',
+      'At the bottom that knee is only slightly bent. The other foot takes over. To stop, squeeze both brakes gently, slide forward off the saddle and put one foot down.',
     ],
     cue: 'Turn an easier gear faster rather than grinding a hard one. It is kinder to your knees.',
     tips: ['Look well ahead, not at the front wheel', 'Your trunk stays still. Only your legs go round', 'You should feel it in the fronts of your thighs'],
@@ -2300,10 +2314,10 @@ export const LUNGES_CARDIO: Record<string, Move> = {
       'This is front crawl. Lie flat, looking at the bottom of the pool. One arm reaches out in front as the other hand passes your thigh.',
       'Bend the front elbow and pull the water back under your chest. Bring the other arm forward over the water, elbow high.',
       'Now the arms have changed over. Keep your legs long and kick small and fast from the hips.',
-      'As the next arm comes over, roll to that side and turn your head just enough to breathe in. Then face down again.',
+      'As the hand by your thigh lifts out, roll to that side and turn your head with it, just enough to breathe. Face down again before that hand goes in.',
     ],
     cue: 'Roll your body to breathe. If you lift your head, your legs sink.',
-    tips: ['Hips and heels stay near the surface', 'Reach long before you start to pull', 'You should feel it in the sides of your back and shoulders'],
+    tips: ['Hips and heels stay near the surface', 'New to it? Stay where you can stand, with a lifeguard on duty', 'You should feel it in the sides of your back and shoulders'],
     breathe: 'Breathe out slowly under water, in quickly as you roll to the side.',
   }),
   'battle-ropes': battleRopes({
@@ -2329,9 +2343,9 @@ export const LUNGES_CARDIO: Record<string, Move> = {
   'circuit-training': circuit({
     says: [
       'A circuit is a few exercises, one after the other. This is one example. First, about ten squats: sit down and back, chest up, heels flat.',
-      'Next, about ten lunges on each leg: a long step, back knee to just above the floor.',
-      'Then push-ups. Hands under your shoulders, body straight from head to heels.',
-      'Lower until your chest nearly touches, push up, about ten times. Rest for a minute or two, then go round again.',
+      'Next, push-ups. Hands under your shoulders, body straight from head to heels.',
+      'Lower until your chest nearly touches the floor, then push up. Do about ten.',
+      'Last, about ten lunges on each leg: a long step, back knee to just above the floor. Rest for a minute or two, then go round again.',
     ],
     cue: 'Pick exercises that use different parts of the body, so one part rests while another works.',
     tips: ['Push-ups too hard? Put your hands on a bench', 'Back stays flat and stomach tight in all three', 'Three rounds is plenty to begin with'],
@@ -2339,7 +2353,7 @@ export const LUNGES_CARDIO: Record<string, Move> = {
   }),
   'boxing': boxing({
     says: [
-      'Stand half side on, one foot in front, back heel up, knees soft. Both fists by your chin, elbows in. This is the guard.',
+      'This example is two punches thrown at the air. Stand half side on, one foot in front, back heel up. Fists by your chin, elbows in: the guard.',
       'Jab: shoot the front hand straight out from the chin and bring it straight back. The other fist stays by your chin.',
       'Cross: turn your back foot, hips and shoulders and send the back hand straight out. Then straight back to the guard.',
     ],

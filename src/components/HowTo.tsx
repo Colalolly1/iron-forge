@@ -21,6 +21,8 @@ import { BorderRadius, Colors, FontSize, Spacing } from '../theme/colors';
 /** How long a position is held, and how long the picture on the way to the next one shows. */
 const HOLD = 1300;
 const PASSING = 380;
+/** A step with no words is part of the one before it, so it's only passed through. Held as long, a lift seems to stop half-way. */
+const BRIEF = 700;
 /** Each tap on Turn goes this far round. */
 const TURN = 45;
 
@@ -94,9 +96,10 @@ export function HowTo({ move, exercise, active }: {
 
   useEffect(() => {
     if (!moves || !playing || !active || !awake) return;
-    const t = setTimeout(() => setAt(i => (i + 1 < reel.pictures.length ? i + 1 : reel.restart)), picture.key ? HOLD : PASSING);
+    const stay = !picture.key ? PASSING : move.steps[picture.step].say ? HOLD : BRIEF;
+    const t = setTimeout(() => setAt(i => (i + 1 < reel.pictures.length ? i + 1 : reel.restart)), stay);
     return () => clearTimeout(t);
-  }, [at, moves, playing, active, awake, picture, reel]);
+  }, [at, moves, playing, active, awake, picture, reel, move]);
 
   const showStep = (step: number) => {
     setPlaying(false);
