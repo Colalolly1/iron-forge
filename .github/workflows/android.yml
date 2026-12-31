@@ -1,0 +1,38 @@
+# Builds the phone app and leaves it as a download on the run's page.
+# Runs when the version in app.json changes, or when started by hand.
+name: Phone app
+on:
+  workflow_dispatch:
+  push:
+    paths: ['app.json', '.github/workflows/android.yml']
+permissions:
+  contents: read
+concurrency:
+  group: phone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build
+        working-directory: android
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --console=plain
+      - name: Check it can install over the app people have
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt2" dump badging "$apk" | grep "^package: name='com.ironforge.app'"
+          # The key the first release was signed with. Android refuses an update signed with another.
+          "$tools/apksigner" verify --print-certs "$apk" | grep fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c
+          mkdir out && cp "$apk" "out/Smick-$(node -p "require('./app.json').expo.version").apk"
+          sha256sum out/*
+      - uses: actions/upload-artifact@v4
+        with: { name: phone-app, path: out/*.apk, retention-days: 30 }
