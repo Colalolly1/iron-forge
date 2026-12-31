@@ -35,6 +35,7 @@
     },
     "plugins": [
       "./plugins/withHomeWifi",
+      "./plugins/withStorageRepo",
       "expo-background-task",
       "expo-font",
       [
