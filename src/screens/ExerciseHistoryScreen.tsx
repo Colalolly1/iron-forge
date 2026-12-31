@@ -3,9 +3,7 @@ import { View, Text, ScrollView, StyleSheet, Pressable, useWindowDimensions } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Ink, Segmented, TrendChart } from '../components/Charts';
-import { HowTo } from '../components/HowTo';
 import { EXERCISE_MAP } from '../data/exercises';
-import { moveFor } from '../figure';
 import { getMeasurements, getProfile, getWorkouts } from '../utils/storage';
 import {
   buildLifts, Lift, LiftSession, LiftSet, liftSummary, longDate, periodFor, sessionValue, shortDate, weightSeries,
@@ -17,12 +15,6 @@ import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 
 /** How many sessions the list shows before "Show all". */
 const FIRST_SESSIONS = 15;
-
-type Page = 'how' | 'history';
-const PAGES: { key: Page; label: string }[] = [
-  { key: 'how', label: 'How to' },
-  { key: 'history', label: 'History' },
-];
 
 const trim = (n: number) => String(Math.round(n * 10) / 10).replace('-', '−');
 const percent = (n: number) => `${n > 0 ? '+' : ''}${Math.abs(n) < 10 ? trim(n) : Math.round(n)}%`;
@@ -37,12 +29,9 @@ function setText(s: LiftSet): string {
 
 export function ExerciseHistoryScreen({ navigation, route }: any) {
   // Opened from Stats it starts on the stretch chosen there, so the numbers carry over.
-  // Opened from the exercise list it starts on how it's done; from a workout or Stats it is history only.
+  // Only the exercise list passes howTo: a workout and Stats show history alone.
   const { exerciseId, exerciseName, range: asked, howTo } = route.params;
-  const move = useMemo(() => (howTo ? moveFor(exerciseId) : null), [howTo, exerciseId]);
-  const known = EXERCISE_MAP.get(exerciseId);
-  const [page, setPage] = useState<Page>('how');
-  const [inView, setInView] = useState(true);
+  const builtIn = EXERCISE_MAP.has(exerciseId) && !EXERCISE_MAP.get(exerciseId)!.isCustom;
   const { width } = useWindowDimensions();
   const [workouts, setWorkouts] = useState<Workout[] | null>(null);
   const [unit, setUnit] = useState<'kg' | 'lbs'>('lbs');
@@ -67,12 +56,6 @@ export function ExerciseHistoryScreen({ navigation, route }: any) {
     load();
     return navigation?.addListener?.('focus', load);
   }, [load, navigation]);
-
-  useEffect(() => {
-    const seen = navigation?.addListener?.('focus', () => setInView(true));
-    const left = navigation?.addListener?.('blur', () => setInView(false));
-    return () => { seen?.(); left?.(); };
-  }, [navigation]);
 
   const lift: Lift | null = useMemo(() => {
     if (!workouts) return null;
@@ -107,17 +90,20 @@ export function ExerciseHistoryScreen({ navigation, route }: any) {
           <Ionicons name="arrow-back" size={28} color={Colors.text} />
         </Pressable>
         <Text style={styles.topTitle} numberOfLines={2}>{title}</Text>
+        {howTo && builtIn && (
+          <Pressable
+            onPress={() => navigation.navigate('HowTo', { exerciseId, exerciseName: title })}
+            hitSlop={12}
+            accessibilityRole="button"
+            style={styles.howTo}
+          >
+            <Text style={styles.howToText}>How to</Text>
+          </Pressable>
+        )}
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        {move && known && (
-          <View style={page === 'history' && styles.pages}>
-            <Segmented options={PAGES} value={page} onChange={setPage} />
-          </View>
-        )}
-        {move && known && page === 'how' ? (
-          <HowTo move={move} exercise={known} active={inView} />
-        ) : failed ? (
+        {failed ? (
           <Text style={styles.note}>{failed}</Text>
         ) : workouts === null ? null : !lift ? (
           <View style={styles.empty}>
@@ -268,8 +254,9 @@ const styles = StyleSheet.create({
     borderBottomColor: Ink.rule,
   },
   topTitle: { flex: 1, color: Ink.fg, fontSize: FontSize.lg, fontWeight: '800' },
+  howTo: { borderWidth: 1.5, borderColor: Ink.fg, borderRadius: BorderRadius.sm, paddingHorizontal: Spacing.sm + 2, paddingVertical: 4 },
+  howToText: { color: Ink.fg, fontSize: FontSize.sm, fontWeight: '800' },
   content: { padding: Spacing.md },
-  pages: { marginBottom: Spacing.md },
 
   empty: { paddingTop: Spacing.xxl, gap: Spacing.sm },
   emptyTitle: { color: Ink.fg, fontSize: FontSize.xl, fontWeight: '800' },

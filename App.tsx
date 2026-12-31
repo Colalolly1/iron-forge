@@ -23,6 +23,7 @@ import { PlateCalculatorScreen } from './src/screens/PlateCalculatorScreen';
 import { OneRepMaxScreen } from './src/screens/OneRepMaxScreen';
 import { EditTemplateScreen } from './src/screens/EditTemplateScreen';
 import { ExerciseHistoryScreen } from './src/screens/ExerciseHistoryScreen';
+import { HowToScreen } from './src/screens/HowToScreen';
 import { ExportScreen } from './src/screens/ExportScreen';
 import { Colors } from './src/theme/colors';
 
@@ -144,6 +145,7 @@ export default function App() {
               options={{ presentation: 'modal' }}
             />
             <Stack.Screen name="ExerciseHistory" component={ExerciseHistoryScreen} />
+            <Stack.Screen name="HowTo" component={HowToScreen} />
             <Stack.Screen name="Export" component={ExportScreen} />
           </Stack.Navigator>
         </NavigationContainer>

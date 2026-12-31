@@ -185,7 +185,7 @@ export function HowTo({ move, exercise, active }: {
 }
 
 const styles = StyleSheet.create({
-  stage: { alignItems: 'center', justifyContent: 'center', marginTop: Spacing.md },
+  stage: { alignItems: 'center', justifyContent: 'center' },
 
   buttons: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.sm, marginBottom: Spacing.sm },
   button: {
