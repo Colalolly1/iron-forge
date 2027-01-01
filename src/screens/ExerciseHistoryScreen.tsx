@@ -9,6 +9,7 @@ import {
   buildLifts, Lift, LiftSession, LiftSet, liftSummary, longDate, periodFor, sessionValue, shortDate, weightSeries,
 } from '../utils/stats';
 import { gainText, liftGain, nextTarget, spanText, StatsRange, STATS_RANGES, targetGap, targetText } from '../utils/strength';
+import { musclesText } from '../utils/bodyParts';
 import { E1RM_REP_CAP } from '../utils/helpers';
 import { Workout } from '../types';
 import { useSynced } from '../sync/phone';
@@ -69,6 +70,7 @@ export function ExerciseHistoryScreen({ navigation, route }: any) {
   const summary = useMemo(() => (lift ? liftSummary(lift) : null), [lift]);
 
   const title = exerciseName ?? lift?.name ?? EXERCISE_MAP.get(exerciseId)?.name ?? '';
+  const exercise = lift?.exercise ?? EXERCISE_MAP.get(exerciseId);
   const byWeight = lift?.mode === 'weight';
   const byHelp = lift?.mode === 'assisted';
   /** "82.5 kg" for a lift measured by weight, "−27 kg" for one with help, "12 reps" for one done with neither. */
@@ -106,6 +108,7 @@ export function ExerciseHistoryScreen({ navigation, route }: any) {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
+        {exercise && <Text style={styles.muscles}>{musclesText(exercise)}</Text>}
         {failed ? (
           <Text style={styles.note}>{failed}</Text>
         ) : workouts === null ? null : !lift ? (
@@ -260,6 +263,7 @@ const styles = StyleSheet.create({
   howTo: { borderWidth: 1.5, borderColor: Ink.fg, borderRadius: BorderRadius.sm, paddingHorizontal: Spacing.sm + 2, paddingVertical: 4 },
   howToText: { color: Ink.fg, fontSize: FontSize.sm, fontWeight: '800' },
   content: { padding: Spacing.md },
+  muscles: { color: Ink.soft, fontSize: FontSize.sm, fontWeight: '700', lineHeight: 20, marginBottom: Spacing.sm },
 
   empty: { paddingTop: Spacing.xxl, gap: Spacing.sm },
   emptyTitle: { color: Ink.fg, fontSize: FontSize.xl, fontWeight: '800' },

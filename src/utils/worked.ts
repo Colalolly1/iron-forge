@@ -1,10 +1,10 @@
 // What each muscle has had lately: the sets that were mainly for it, and the ones it only helped in.
 
-import type { Zone } from '../../../src/figure/draw';
-import { zonesOf } from '../../../src/figure/zones';
-import type { Workout } from '../../../src/types';
-import { helpersOf, muscleOf } from '../../../src/utils/bodyParts';
-import { addDays, startOfDay } from '../../../src/utils/stats';
+import type { Zone } from '../figure/draw';
+import { zonesOf } from '../figure/zones';
+import type { Workout } from '../types';
+import { helpersOf, muscleOf } from './bodyParts';
+import { addDays, startOfDay } from './stats';
 
 export interface Worked {
   /** Sets of lifts that mainly train it. */
@@ -16,6 +16,10 @@ export interface Worked {
   /** When it was last mainly trained, however long ago. */
   last: number | null;
 }
+
+/** The muscles worked at all lately, the hardest worked first. */
+export const mostWorked = (worked: Map<Zone, Worked>): [Zone, Worked][] =>
+  [...worked].filter(([, w]) => loadOf(w) > 0).sort((a, b) => loadOf(b[1]) - loadOf(a[1]));
 
 export function workedLately(workouts: Workout[], now: Date, days = 7): Map<Zone, Worked> {
   const sums = new Map<Zone, { main: number; last: number | null; help: Map<string, number> }>();

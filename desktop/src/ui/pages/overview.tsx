@@ -5,7 +5,7 @@ import { planFor, weekDates, workoutsOn } from '../../../../src/utils/plan';
 import { addDays, bestSession, longDate, measured, periodFor, sessionValue, shortDate, startOfDay } from '../../../../src/utils/stats';
 import { bestsIn, isLevel, PART_LABELS, pctText, pickTarget, STATS_RANGES, StatsRange, StrengthPart, strengthReport, targetGap, targetText } from '../../../../src/utils/strength';
 import { ago, neat, plural, setText, useForge } from '../data';
-import { heatOf, loadOf, workedLately } from '../worked';
+import { heatOf, loadOf, mostWorked, workedLately } from '../../../../src/utils/worked';
 import { Seg } from '../bits';
 import { DayCell, LineChart, YearMap } from '../charts';
 import { Bodies } from '../figure';
@@ -70,7 +70,7 @@ export function Overview() {
   const since = range === 'all' ? `since ${shortDate(workouts[0].startTime, true)}` : range === 'month' ? 'in the last 30 days' : 'in the last 3 months';
   const flat = report.pct !== null && isLevel(report.pct);
   const read = zone && worked.get(zone);
-  const sets = [...worked].filter(([, w]) => loadOf(w) > 0).sort((a, b) => loadOf(b[1]) - loadOf(a[1]));
+  const sets = mostWorked(worked);
   const most = Math.max(1, ...sets.map(([, w]) => w.main + w.helped));
 
   return (

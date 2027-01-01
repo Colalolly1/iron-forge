@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import type { Workout } from '../../../../src/types';
+import { musclesText } from '../../../../src/utils/bodyParts';
 import { bestSession, longDate, measured } from '../../../../src/utils/stats';
 import { plural, setText, useForge } from '../data';
-import { Empty, musclesText } from '../bits';
+import { Empty } from '../bits';
 
 const working = (w: Workout) => w.exercises.reduce((n, e) => n + e.sets.filter(s => s.completed && !s.isWarmup).length, 0);
 

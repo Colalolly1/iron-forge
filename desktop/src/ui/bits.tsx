@@ -1,8 +1,5 @@
 import { ReactNode, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
-import { MUSCLE_GROUP_LABELS } from '../../../src/data/exercises';
-import type { Exercise } from '../../../src/types';
-import { helpersOf, muscleOf } from '../../../src/utils/bodyParts';
 
 export function Seg<T extends string>({ options, value, onChange, label }: { options: { key: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
   return (
@@ -27,13 +24,6 @@ export const Close = ({ onClick }: { onClick: () => void }) => <button className
 
 export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return <button role="switch" aria-checked={on} aria-label={label} className="switch" onClick={() => onChange(!on)} />;
-}
-
-/** "Front delts, helped by side delts, triceps and traps" */
-export function musclesText(e: Exercise): string {
-  const also = helpersOf(e).map(m => MUSCLE_GROUP_LABELS[m].toLowerCase());
-  const list = also.length > 1 ? `${also.slice(0, -1).join(', ')} and ${also[also.length - 1]}` : also[0];
-  return `${MUSCLE_GROUP_LABELS[muscleOf(e)]}${list ? `, helped by ${list}` : ''}`;
 }
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {

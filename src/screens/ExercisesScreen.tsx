@@ -22,7 +22,7 @@ import {
 import { getMuscleGroupColor, generateId } from '../utils/helpers';
 import { renameExercise, saveCustomExercise } from '../utils/storage';
 import { Exercise, MuscleGroup, ExerciseCategory } from '../types';
-import { chipLabel, exerciseInChip, groupChips, groupOf, GROUP_MUSCLES, MuscleChip, muscleOf } from '../utils/bodyParts';
+import { chipLabel, exerciseInChip, groupChips, groupOf, GROUP_MUSCLES, helpersText, MuscleChip, muscleOf } from '../utils/bodyParts';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 
 /** Muscles to choose from when making or editing an exercise. */
@@ -309,9 +309,7 @@ export function ExercisesScreen({ navigation }: any) {
               <Text style={styles.exerciseName}>{item.name}</Text>
               <View style={styles.exerciseMeta}>
                 <MuscleGroupBadge muscle={muscleOf(item)} />
-                {(item.secondaryMuscles ?? []).slice(0, 2).map(m => (
-                  <MuscleGroupBadge key={m} muscle={m} />
-                ))}
+                {!!helpersText(item) && <Text style={styles.helps} numberOfLines={1}>{helpersText(item)}</Text>}
               </View>
             </View>
             <View style={styles.categoryBadge}>
@@ -583,8 +581,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.xs,
     marginTop: Spacing.xs,
-    flexWrap: 'wrap',
+    alignItems: 'center',
   },
+  helps: { flex: 1, marginLeft: Spacing.xs, color: Colors.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },
   categoryBadge: {
     backgroundColor: Colors.bgElevated,
     paddingHorizontal: Spacing.sm + 2,

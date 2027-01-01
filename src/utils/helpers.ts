@@ -1,6 +1,6 @@
 import { Workout, WorkoutSet, MuscleGroup } from '../types';
 import { Colors } from '../theme/colors';
-import { groupOf, muscleOf } from './bodyParts';
+import { groupOf, helpersOf, muscleOf } from './bodyParts';
 
 export function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
@@ -152,7 +152,7 @@ export function getWorkoutMuscleGroups(workout: Workout): MuscleGroup[] {
   // What each exercise mainly trains first, then the muscles that only assist.
   const muscles = new Set<MuscleGroup>();
   workout.exercises.forEach(e => muscles.add(muscleOf(e.exercise)));
-  workout.exercises.forEach(e => (e.exercise.secondaryMuscles ?? []).forEach(m => muscles.add(m)));
+  workout.exercises.forEach(e => helpersOf(e.exercise).forEach(m => muscles.add(m)));
   // "Back" or "Shoulders" on its own says nothing once one of its parts is listed.
   const all = Array.from(muscles);
   return all.filter(m => !((m === 'back' || m === 'shoulders') && all.some(o => o !== m && groupOf(o) === m)));

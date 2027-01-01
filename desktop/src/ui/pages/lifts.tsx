@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { LIBRARY_MUSCLE } from '../../../../src/data/exercises';
+import { musclesText } from '../../../../src/utils/bodyParts';
 import { bestSession, Lift, LiftSession, longDate, measured, periodFor, sessionValue, shortDate } from '../../../../src/utils/stats';
 import { gainText, liftGain, nextTarget, PART_LABELS, spanText, STATS_RANGES, StatsRange, StrengthPart, strengthPartOf, strengthReport, targetGap, targetText } from '../../../../src/utils/strength';
 import { ago, neat, plural, setText, useForge } from '../data';
-import { Empty, musclesText, Seg } from '../bits';
+import { Empty, Seg } from '../bits';
 import { LineChart, Spark } from '../charts';
 
 let kept: StatsRange = 'all';

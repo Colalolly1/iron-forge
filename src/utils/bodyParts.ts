@@ -208,6 +208,18 @@ export function helpersOf(e: Exercise): MuscleGroup[] {
   return [...new Set(found)].filter(m => m !== main);
 }
 
+/** "side delts, triceps and traps", or nothing when it is all down to the main muscle. */
+export function helpersText(e: Exercise): string {
+  const also = helpersOf(e).map(m => MUSCLE_GROUP_LABELS[m].toLowerCase());
+  return also.length > 1 ? `${also.slice(0, -1).join(', ')} and ${also[also.length - 1]}` : also[0] ?? '';
+}
+
+/** "Front delts, helped by side delts, triceps and traps" */
+export function musclesText(e: Exercise): string {
+  const also = helpersText(e);
+  return `${MUSCLE_GROUP_LABELS[muscleOf(e)]}${also ? `, helped by ${also}` : ''}`;
+}
+
 /** Which body part an exercise trains. */
 export function bodyPartOf(e: Exercise): BodyPart | null {
   const m = muscleOf(e);

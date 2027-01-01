@@ -9,18 +9,22 @@ import {
   bestsIn, gainText, isLevel, LiftGain, PART_LABELS, PartGain, pctText, pickTarget, spanText, StrengthPart,
   StatsRange, STATS_RANGES, strengthReport, TAPE, tapeChange, targetGap, targetText,
 } from '../utils/strength';
-import { BodyMeasurement, UserProfile, Workout } from '../types';
+import { mostWorked, workedLately } from '../utils/worked';
+import { MUSCLE_GROUP_LABELS } from '../data/exercises';
+import { BodyMeasurement, MuscleGroup, UserProfile, Workout } from '../types';
 import { useSynced } from '../sync/phone';
 import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 
 // One page, one answer: how much stronger. Under it the line it came by, the
 // one thing to beat next, and what the answer is made of: body parts, or
-// every exercise. A tap goes one step closer each time.
+// every exercise. A tap goes one step closer each time. Beside those, the
+// week's sets for each muscle.
 
-type ViewKind = 'parts' | 'lifts';
+type ViewKind = 'parts' | 'lifts' | 'sets';
 const VIEWS: { key: ViewKind; label: string }[] = [
   { key: 'parts', label: 'Body parts' },
   { key: 'lifts', label: 'Exercises' },
+  { key: 'sets', label: 'Sets' },
 ];
 
 /** What was last chosen, kept for as long as the app stays open. */
@@ -100,6 +104,8 @@ export function StatsScreen({ navigation }: any) {
   const allTime = useMemo(() => strengthReport(lifts, everything, bodyWeight).pct, [lifts, everything, bodyWeight]);
   const target = useMemo(() => pickTarget(lifts, unit), [lifts, unit]);
   const lastWorkout = useMemo(() => byDate(all).pop(), [workouts]);
+  const sets = useMemo(() => mostWorked(workedLately(all, new Date())), [workouts]);
+  const mostSets = Math.max(1, ...sets.map(([, w]) => w.main + w.helped));
   const newBests = useMemo(() => (lastWorkout ? bestsIn(lifts, lastWorkout.id) : 0), [lifts, lastWorkout]);
 
   const openLift = (exerciseId: string, exerciseName: string) =>
@@ -159,6 +165,25 @@ export function StatsScreen({ navigation }: any) {
     );
   };
 
+  /** Solid for the sets that were for it, an outline for the ones where it only helped. */
+  const setsView = (
+    <>
+      <Text style={styles.setsNote}>
+        {sets.length > 0 ? 'Last 7 days. Solid: sets for that muscle. Outline: sets where it only helped.' : 'Nothing in the last 7 days.'}
+      </Text>
+      {sets.map(([zone, w]) => (
+        <View key={zone} style={styles.setRow}>
+          <Text style={styles.setName} numberOfLines={1}>{MUSCLE_GROUP_LABELS[zone as MuscleGroup]}</Text>
+          <View style={[styles.track, styles.setTrack]}>
+            {w.main > 0 && <View style={[styles.bar, { width: `${(w.main / mostSets) * 100}%` }]} />}
+            {w.helped > 0 && <View style={[styles.bar, styles.barDown, { width: `${(w.helped / mostSets) * 100}%` }]} />}
+          </View>
+          <Text style={styles.setCount}>{w.main}{w.helped > 0 ? ` + ${w.helped}` : ''}</Text>
+        </View>
+      ))}
+    </>
+  );
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
@@ -199,7 +224,7 @@ export function StatsScreen({ navigation }: any) {
                 <View style={styles.viewPick}>
                   <Segmented options={VIEWS} value={view} onChange={setView} small />
                 </View>
-                {view === 'parts' ? report.parts.map(partRow) : report.lifts.map(g => (
+                {view === 'parts' ? report.parts.map(partRow) : view === 'sets' ? setsView : report.lifts.map(g => (
                   <LiftRow key={g.lift.exerciseId} gain={g} unit={unit} onPress={() => openLift(g.lift.exerciseId, g.lift.name)} />
                 ))}
               </>
@@ -273,6 +298,20 @@ const styles = StyleSheet.create({
   bar: { height: 14, backgroundColor: Ink.fg },
   barDown: { backgroundColor: Ink.bg, borderWidth: 2, borderColor: Ink.fg },
   gain: { minWidth: 52, textAlign: 'right', color: Ink.fg, fontSize: FontSize.md, fontWeight: '900' },
+
+  setsNote: { color: Ink.soft, fontSize: FontSize.sm, fontWeight: '700', lineHeight: 19, marginVertical: Spacing.xs },
+  setRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    minHeight: 36,
+    borderBottomWidth: 1,
+    borderBottomColor: Ink.rule,
+  },
+  setName: { width: 104, color: Ink.fg, fontSize: FontSize.md, fontWeight: '800' },
+  setTrack: { flexDirection: 'row' },
+  /** One width for every row, so the bars share a scale. */
+  setCount: { width: 68, textAlign: 'right', color: Ink.fg, fontSize: FontSize.md, fontWeight: '900' },
 
   liftRow: {
     flexDirection: 'row',
