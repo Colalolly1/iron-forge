@@ -1,8 +1,8 @@
-// The body on the Overview, front and back, drawn muscle by muscle.
+// The body, front and back, drawn muscle by muscle: the PC's Overview and the phone's Stats.
 // Only the right-hand half is written down; the other is its mirror.
 // x counts outwards from the middle of the body, y down from the crown.
 
-import type { Zone } from '../../../src/figure/draw';
+import type { Zone } from './draw';
 
 /** A point the outline passes smoothly through, or turns sharply at with a 1. */
 type P = [number, number, 1?];

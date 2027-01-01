@@ -8,7 +8,7 @@ import { moveFor } from '../../../src/figure';
 import { EXERCISE_MAP, MUSCLE_GROUP_LABELS } from '../../../src/data/exercises';
 import { muscleOf } from '../../../src/utils/bodyParts';
 import type { Exercise } from '../../../src/types';
-import { BOX, SIDES } from './anatomy';
+import { BOX, SIDES } from '../../../src/figure/anatomy';
 
 const INK = { ink: 'var(--steel)', paper: 'var(--steel-edge)', none: 'none' } as const;
 

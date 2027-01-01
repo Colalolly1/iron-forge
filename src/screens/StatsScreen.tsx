@@ -1,15 +1,17 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { BodyMap } from '../components/BodyMap';
 import { Ink, Segmented, TrendChart } from '../components/Charts';
+import type { Zone } from '../figure/draw';
 import { getMeasurements, getProfile, getWorkouts } from '../utils/storage';
 import { buildLifts, byDate, periodFor, sessionsThisWeek, shortDate, weightSeries } from '../utils/stats';
 import {
   bestsIn, gainText, isLevel, LiftGain, PART_LABELS, PartGain, pctText, pickTarget, spanText, StrengthPart,
   StatsRange, STATS_RANGES, strengthReport, TAPE, tapeChange, targetGap, targetText,
 } from '../utils/strength';
-import { mostWorked, workedLately } from '../utils/worked';
+import { mostWorked, Worked, workedLately } from '../utils/worked';
 import { MUSCLE_GROUP_LABELS } from '../data/exercises';
 import { BodyMeasurement, MuscleGroup, UserProfile, Workout } from '../types';
 import { useSynced } from '../sync/phone';
@@ -18,7 +20,7 @@ import { Colors, Spacing, FontSize, BorderRadius } from '../theme/colors';
 // One page, one answer: how much stronger. Under it the line it came by, the
 // one thing to beat next, and what the answer is made of: body parts, or
 // every exercise. A tap goes one step closer each time. Beside those, the
-// week's sets for each muscle.
+// week's sets for each muscle, on the body and in a list.
 
 type ViewKind = 'parts' | 'lifts' | 'sets';
 const VIEWS: { key: ViewKind; label: string }[] = [
@@ -34,9 +36,16 @@ const remembered: { range: StatsRange; view: ViewKind; open: StrengthPart | null
   open: null,
 };
 
+const zoneName = (z: Zone) => (z === 'shins' ? 'Shins' : MUSCLE_GROUP_LABELS[z as MuscleGroup]);
 const trim = (n: number) => String(Math.round(n * 10) / 10).replace('-', '−');
 const axisPct = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.round(Math.abs(v))}%`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function zoneText(w?: Worked): string {
+  if (!w || (!w.main && !w.helped)) return w?.last ? `last trained ${shortDate(w.last, new Date(w.last).getFullYear() !== new Date().getFullYear())}` : 'not trained yet';
+  if (!w.helped) return plural(w.main, 'set');
+  return w.main ? `${plural(w.main, 'set')}, helped in ${w.helped} more` : `helped in ${plural(w.helped, 'set')}`;
+}
 
 function answerWords(pct: number | null): string {
   if (pct === null) return 'Too soon to say';
@@ -69,7 +78,17 @@ export function StatsScreen({ navigation }: any) {
   const [open, setOpenState] = useState<StrengthPart | null>(remembered.open);
 
   const setRange = (r: StatsRange) => { remembered.range = r; setRangeState(r); };
-  const setView = (v: ViewKind) => { remembered.view = v; setViewState(v); };
+  const [zone, setZone] = useState<Zone | null>(null);
+  const scroll = useRef<ScrollView>(null);
+  /** A second tap lets go of it. */
+  const pick = useCallback((z: Zone) => setZone(was => (was === z ? null : z)), []);
+  const pickTop = useRef(0);
+  const setView = (v: ViewKind) => {
+    remembered.view = v;
+    setViewState(v);
+    // The body needs most of a screen, so it gets one.
+    if (v === 'sets') setTimeout(() => scroll.current?.scrollTo({ y: pickTop.current, animated: false }), 50);
+  };
   const setOpen = (p: StrengthPart | null) => { remembered.open = p; setOpenState(p); };
 
   const loadData = useCallback(async () => {
@@ -104,7 +123,8 @@ export function StatsScreen({ navigation }: any) {
   const allTime = useMemo(() => strengthReport(lifts, everything, bodyWeight).pct, [lifts, everything, bodyWeight]);
   const target = useMemo(() => pickTarget(lifts, unit), [lifts, unit]);
   const lastWorkout = useMemo(() => byDate(all).pop(), [workouts]);
-  const sets = useMemo(() => mostWorked(workedLately(all, new Date())), [workouts]);
+  const worked = useMemo(() => workedLately(all, new Date()), [workouts]);
+  const sets = useMemo(() => mostWorked(worked), [worked]);
   const mostSets = Math.max(1, ...sets.map(([, w]) => w.main + w.helped));
   const newBests = useMemo(() => (lastWorkout ? bestsIn(lifts, lastWorkout.id) : 0), [lifts, lastWorkout]);
 
@@ -168,18 +188,25 @@ export function StatsScreen({ navigation }: any) {
   /** Solid for the sets that were for it, an outline for the ones where it only helped. */
   const setsView = (
     <>
-      <Text style={styles.setsNote}>
-        {sets.length > 0 ? 'Last 7 days. Solid: sets for that muscle. Outline: sets where it only helped.' : 'Nothing in the last 7 days.'}
-      </Text>
-      {sets.map(([zone, w]) => (
-        <View key={zone} style={styles.setRow}>
-          <Text style={styles.setName} numberOfLines={1}>{MUSCLE_GROUP_LABELS[zone as MuscleGroup]}</Text>
+      <Text style={styles.setsNote}>{sets.length > 0 ? 'Worked in the last 7 days' : 'Nothing in the last 7 days'}</Text>
+      <BodyMap worked={worked} on={zone} onPick={pick} width={contentWidth} maxHeight={Math.max(300, Math.min(430, height - 400))} />
+      <View style={styles.read}>
+        {zone ? (
+          <>
+            <Text style={styles.readName}>{zoneName(zone)}: {zoneText(worked.get(zone))}</Text>
+            {!!worked.get(zone)?.helped && <Text style={styles.readIn}>Helped in {worked.get(zone)!.helpedIn.join(', ')}</Text>}
+          </>
+        ) : <Text style={styles.readIn}>Tap a muscle to see its sets.</Text>}
+      </View>
+      {sets.map(([z, w]) => (
+        <Pressable key={z} onPress={() => pick(z)} accessibilityRole="button" accessibilityState={{ selected: z === zone }} style={styles.setRow}>
+          <Text style={styles.setName} numberOfLines={1}>{zoneName(z)}</Text>
           <View style={[styles.track, styles.setTrack]}>
             {w.main > 0 && <View style={[styles.bar, { width: `${(w.main / mostSets) * 100}%` }]} />}
             {w.helped > 0 && <View style={[styles.bar, styles.barDown, { width: `${(w.helped / mostSets) * 100}%` }]} />}
           </View>
           <Text style={styles.setCount}>{w.main}{w.helped > 0 ? ` + ${w.helped}` : ''}</Text>
-        </View>
+        </Pressable>
       ))}
     </>
   );
@@ -190,7 +217,7 @@ export function StatsScreen({ navigation }: any) {
         <Segmented options={STATS_RANGES} value={range} onChange={setRange} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView ref={scroll} contentContainerStyle={styles.content}>
         {failed ? (
           <Text style={styles.note}>{failed}</Text>
         ) : workouts === null ? null : all.length === 0 ? (
@@ -221,7 +248,7 @@ export function StatsScreen({ navigation }: any) {
 
             {report.lifts.length > 0 && (
               <>
-                <View style={styles.viewPick}>
+                <View style={styles.viewPick} onLayout={e => { pickTop.current = e.nativeEvent.layout.y; }}>
                   <Segmented options={VIEWS} value={view} onChange={setView} small />
                 </View>
                 {view === 'parts' ? report.parts.map(partRow) : view === 'sets' ? setsView : report.lifts.map(g => (
@@ -299,7 +326,11 @@ const styles = StyleSheet.create({
   barDown: { backgroundColor: Ink.bg, borderWidth: 2, borderColor: Ink.fg },
   gain: { minWidth: 52, textAlign: 'right', color: Ink.fg, fontSize: FontSize.md, fontWeight: '900' },
 
-  setsNote: { color: Ink.soft, fontSize: FontSize.sm, fontWeight: '700', lineHeight: 19, marginVertical: Spacing.xs },
+  setsNote: { color: Ink.fg, fontSize: FontSize.md, fontWeight: '800', marginTop: Spacing.xs, marginBottom: Spacing.sm },
+  /** Tall enough for both lines, so the list doesn't jump when a muscle is tapped. */
+  read: { minHeight: 62, justifyContent: 'center', alignItems: 'center', marginTop: Spacing.xs },
+  readName: { color: Ink.fg, fontSize: FontSize.md, fontWeight: '900', textAlign: 'center' },
+  readIn: { color: Ink.soft, fontSize: FontSize.sm, fontWeight: '600', lineHeight: 18, textAlign: 'center' },
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',
