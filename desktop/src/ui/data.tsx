@@ -4,11 +4,8 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import type { Api, RecordKey, Saved, Status } from '../api';
 import { EXERCISE_MAP, registerCustomExercises } from '../../../src/data/exercises';
 import { recordsIn, partOf, withRecords, Part } from '../../../src/sync/records';
-import type { MuscleGroup, UserProfile, Workout, WorkoutTemplate } from '../../../src/types';
-import { muscleOf } from '../../../src/utils/bodyParts';
-import type { Zone } from '../../../src/figure/draw';
-import { zonesOf } from '../../../src/figure/zones';
-import { addDays, buildLifts, byDate, Lift, startOfDay, weightSeries } from '../../../src/utils/stats';
+import type { UserProfile, Workout, WorkoutTemplate } from '../../../src/types';
+import { buildLifts, byDate, Lift, startOfDay, weightSeries } from '../../../src/utils/stats';
 
 export const forge = (window as unknown as { forge: Api }).forge;
 
@@ -99,40 +96,6 @@ export function useSaved(): { saved: Saved | null; status: Status | null } {
 
 export { withRecords };
 export type { Part };
-
-// ─── What has been worked lately ────────────────────────────────────────────
-
-export interface Worked { sets: number; last: number | null }
-
-/**
- * Sets each muscle has had in the last week: one for each set of a lift that
- * mainly trains it, half for one where it only helps.
- */
-export function workedLately(workouts: Workout[], now: Date, days = 7): Map<Zone, Worked> {
-  const out = new Map<Zone, Worked>();
-  const since = addDays(startOfDay(now), 1 - days).getTime();
-  const give = (m: MuscleGroup, sets: number, time: number, main: boolean) => {
-    for (const z of zonesOf(m)) {
-      const was = out.get(z) ?? { sets: 0, last: null };
-      out.set(z, { sets: was.sets + (time >= since ? sets : 0), last: main ? Math.max(was.last ?? 0, time) : was.last });
-    }
-  };
-  for (const w of workouts) {
-    const time = Date.parse(w.startTime);
-    for (const we of w.exercises ?? []) {
-      const sets = (we.sets ?? []).filter(s => s.completed && !s.isWarmup).length;
-      if (!sets || !we.exercise) continue;
-      const main = muscleOf(we.exercise);
-      give(main, sets, time, true);
-      for (const m of new Set(we.exercise.secondaryMuscles ?? [])) if (m !== main) give(m, sets / 2, time, false);
-    }
-  }
-  return out;
-}
-
-/** 0 cold to 4 white hot. */
-export const HEAT_STEPS = [0, 0.5, 4, 8, 12];
-export const heatOf = (sets: number): number => HEAT_STEPS.filter(s => sets >= s).length - 1;
 
 // ─── Words ──────────────────────────────────────────────────────────────────
 

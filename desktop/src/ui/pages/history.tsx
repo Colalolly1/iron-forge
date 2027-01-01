@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import type { Workout } from '../../../../src/types';
 import { bestSession, longDate, measured } from '../../../../src/utils/stats';
 import { plural, setText, useForge } from '../data';
-import { Empty } from '../bits';
+import { Empty, musclesText } from '../bits';
 
 const working = (w: Workout) => w.exercises.reduce((n, e) => n + e.sets.filter(s => s.completed && !s.isWarmup).length, 0);
 
@@ -93,6 +93,7 @@ function Session({ w }: { w: Workout }) {
         return (
           <div key={e.id} className="did">
             <div className="name"><button className="link" onClick={() => go('lifts', e.exerciseId)}>{e.exercise.name}</button>{b && <span className="soft">New best</span>}</div>
+            <p className="muscles">{musclesText(e.exercise)}</p>
             <div className="sets">
               {sets.map(s => {
                 const t = setText(s);

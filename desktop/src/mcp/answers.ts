@@ -7,7 +7,7 @@ import { EXERCISE_MAP, getAllExercises, MUSCLE_GROUP_LABELS, registerCustomExerc
 import { moveFor } from '../../../src/figure';
 import type { Saved } from '../../../src/sync/records';
 import type { Exercise, MuscleGroup, UserProfile, Workout, WorkoutExercise, WorkoutSet } from '../../../src/types';
-import { muscleOf, targetsLine } from '../../../src/utils/bodyParts';
+import { helpersOf, muscleOf, targetsLine } from '../../../src/utils/bodyParts';
 import { DAY_NAMES, planFor, weekDates, workoutsOn } from '../../../src/utils/plan';
 import { addDays, bestSession, buildLifts, byDate, Lift, measured, periodFor, sessionValue, startOfDay, weightSeries } from '../../../src/utils/stats';
 import { gainText, liftGain, nextTarget, PART_LABELS, pctText, pickTarget, spanText, StatsRange, strengthReport, targetGap, targetText } from '../../../src/utils/strength';
@@ -57,7 +57,7 @@ function setsByMuscle(workouts: Workout[], from: number, to: number): string {
       if (!e.exercise) continue;
       const sets = working(e).length, main = muscleOf(e.exercise);
       by.set(main, (by.get(main) ?? 0) + sets);
-      for (const m of new Set(e.exercise.secondaryMuscles ?? [])) if (m !== main) by.set(m, (by.get(m) ?? 0) + sets / 2);
+      for (const m of helpersOf(e.exercise)) by.set(m, (by.get(m) ?? 0) + sets / 2);
     }
   }
   return [...by].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([m, v]) => `${MUSCLE_GROUP_LABELS[m]} ${n(v)}`).join(', ') || 'none';
@@ -229,7 +229,7 @@ export function howTo({ exercise }: { exercise: string }): string {
   const { hit, others } = find(exercise, a);
   if (!hit) return noSuch(exercise);
   const m = moveFor(hit.id);
-  const also = (hit.secondaryMuscles ?? []).filter(x => x !== muscleOf(hit)).map(x => MUSCLE_GROUP_LABELS[x]);
+  const also = helpersOf(hit).map(x => MUSCLE_GROUP_LABELS[x]);
   return [
     `${hit.name}. Works ${m?.works?.name ?? MUSCLE_GROUP_LABELS[muscleOf(hit)]}${also.length ? `, helped by ${also.join(', ')}` : ''}.`,
     m ? `Steps:\n${m.steps.filter(s => s.say).map((s, i) => `${i + 1}. ${s.say}`).join('\n')}` : "This is one the person added, so there is no guide for it.",

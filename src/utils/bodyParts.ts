@@ -1,5 +1,5 @@
 import { BodyPart, BodyPartTarget, Exercise, MuscleGroup, Workout } from '../types';
-import { EXERCISE_MAP, LIBRARY_MUSCLE, MUSCLE_GROUP_LABELS } from '../data/exercises';
+import { EXERCISES, EXERCISE_MAP, LIBRARY_MUSCLE, MUSCLE_GROUP_LABELS } from '../data/exercises';
 
 /** The body parts with parts of their own: one tab, then its muscles in a second row. */
 export type GroupPart = 'back' | 'shoulders' | 'legs';
@@ -165,6 +165,47 @@ export function muscleOf(e: Exercise): MuscleGroup {
       ?? m;
   }
   return m;
+}
+
+// ─── Which muscles only help ────────────────────────────────────────────────
+
+const LIBRARY: ReadonlyMap<string, Exercise> = new Map(EXERCISES.map(e => [e.id, e]));
+
+// An exercise of your own says nothing about what helps, and a built-in one
+// renamed into another lift ("Reverse Fly" on what was the V squat) still says
+// what helped the old one. Both take after the built-in lift they are named like.
+const NAMED_LIKE: [RegExp, string][] = [
+  [/\bcalf|calves/i, 'standing-calf-raise'],
+  [/reverse (fly|flye|pec)|rear delt/i, 'db-rear-delt-fly'],
+  [/face ?pull|pull[- ]?apart/i, 'cable-face-pull'],
+  [/lateral raise|side raise/i, 'db-lateral-raise'],
+  [/front raise/i, 'db-front-raise'],
+  [/upright row/i, 'bb-upright-row'],
+  [/\brows?\b/i, 'bb-row'],
+  [/pull[- ]?over/i, 'cable-pullover'],
+  [/pull[- ]?down|pull[- ]?up|chin[- ]?up/i, 'lat-pulldown'],
+  [/\bdips?\b/i, 'dip-chest'],
+  [/(shoulder|overhead|military|arnold|push) press|\bohp\b/i, 'db-shoulder-press'],
+  [/bench|chest press|push[- ]?up/i, 'bb-bench-press'],
+  [/\b(fly|flye|flies)\b|pec deck/i, 'cable-fly'],
+  [/romanian|\brdl\b|stiff[- ]?leg|good ?morning/i, 'rdl'],
+  [/dead ?lift|rack pull/i, 'deadlift'],
+  [/back extension|hyperextension/i, 'back-extension'],
+  [/hip thrust|glute bridge/i, 'hip-thrust'],
+  [/leg press/i, 'leg-press'],
+  [/squat|lunge|step[- ]?up/i, 'bb-squat'],
+];
+
+/** The muscles an exercise also works while mainly training another: triceps in a shoulder press. */
+export function helpersOf(e: Exercise): MuscleGroup[] {
+  const main = muscleOf(e);
+  const own = LIBRARY.get(e.id);
+  // Still the lift it was filed as, so the library knows best. It is also more
+  // precise than an old copy, which says 'shoulders' where only the front helps.
+  if (own && muscleOf(own) === main) return own.secondaryMuscles.filter(m => m !== main);
+  const like = LIBRARY.get(NAMED_LIKE.find(([re]) => re.test(e.name))?.[1] ?? '');
+  const found = like ? [muscleOf(like), ...like.secondaryMuscles] : e.secondaryMuscles ?? [];
+  return [...new Set(found)].filter(m => m !== main);
 }
 
 /** Which body part an exercise trains. */

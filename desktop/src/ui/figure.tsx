@@ -46,7 +46,7 @@ export function Bodies({ heat, on, onMuscle, onPick }: { heat: (z: Zone) => numb
 
 // ─── How an exercise is done ────────────────────────────────────────────────
 
-const worked = (_: Zone, strong: boolean) => (strong ? 'var(--h3)' : 'color-mix(in oklab, var(--h2) 42%, var(--steel))');
+const worked = (_: Zone, strong: boolean) => (strong ? 'var(--h3)' : 'var(--helps)');
 
 /** One still, for the list. */
 export const Still = memo(function Still({ id, exercise }: { id: string; exercise: Exercise }) {

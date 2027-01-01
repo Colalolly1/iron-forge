@@ -4,7 +4,8 @@ import type { Zone } from '../../../../src/figure/draw';
 import { planFor, weekDates, workoutsOn } from '../../../../src/utils/plan';
 import { addDays, bestSession, longDate, measured, periodFor, sessionValue, shortDate, startOfDay } from '../../../../src/utils/stats';
 import { bestsIn, isLevel, PART_LABELS, pctText, pickTarget, STATS_RANGES, StatsRange, StrengthPart, strengthReport, targetGap, targetText } from '../../../../src/utils/strength';
-import { ago, heatOf, neat, plural, setText, useForge, workedLately } from '../data';
+import { ago, neat, plural, setText, useForge } from '../data';
+import { heatOf, loadOf, workedLately } from '../worked';
 import { Seg } from '../bits';
 import { DayCell, LineChart, YearMap } from '../charts';
 import { Bodies } from '../figure';
@@ -69,6 +70,8 @@ export function Overview() {
   const since = range === 'all' ? `since ${shortDate(workouts[0].startTime, true)}` : range === 'month' ? 'in the last 30 days' : 'in the last 3 months';
   const flat = report.pct !== null && isLevel(report.pct);
   const read = zone && worked.get(zone);
+  const sets = [...worked].filter(([, w]) => loadOf(w) > 0).sort((a, b) => loadOf(b[1]) - loadOf(a[1]));
+  const most = Math.max(1, ...sets.map(([, w]) => w.main + w.helped));
 
   return (
     <div className="page"><div className="wide">
@@ -92,13 +95,31 @@ export function Overview() {
 
         <section className="panel map">
           <h2>Worked in the last 7 days</h2>
-          <Bodies on={zone} heat={z => heatOf(worked.get(z)?.sets ?? 0)} onMuscle={setZone} onPick={z => go('lifts', `part:${ZONE_PART[z] ?? 'legs'}`)} />
+          <Bodies on={zone} heat={z => heatOf(loadOf(worked.get(z)))} onMuscle={setZone} onPick={z => go('lifts', `part:${ZONE_PART[z] ?? 'legs'}`)} />
           <div className="read" aria-live="polite">
-            {zone ? <><b>{ZONE_NAMES[zone]}</b>{read?.sets ? `${neat(read.sets)} ${read.sets === 1 ? 'set' : 'sets'} this week` : read?.last ? `Last trained ${ago(read.last, now)}` : 'Not trained yet'}</> : <span className="soft">Point at a muscle to see its sets</span>}
+            {zone ? <><b>{ZONE_NAMES[zone]}</b>{read?.main ? plural(read.main, 'set') : read?.helped ? '' : read?.last ? `Last trained ${ago(read.last, now)}` : 'Not trained yet'}{read && read.helped > 0 && <>{read.main > 0 ? ', and helped' : 'Helped'} in {plural(read.helped, 'set')}<span>{read.helpedIn.join(', ')}</span></>}</> : <span className="soft">Point at a muscle to see its sets</span>}
           </div>
           <div className="scale">None{[0, 1, 2, 3, 4].map(h => <i key={h} style={{ background: `var(--h${h})` }} />)}12 sets or more</div>
         </section>
       </div>
+
+      {sets.length > 0 && (
+        <section className="panel sets7" onPointerLeave={() => setZone(null)}>
+          <div className="line">
+            <h2>Sets by muscle in the last 7 days</h2>
+            <div className="works"><span><i style={{ background: 'var(--heat)' }} />Main muscle</span><span><i style={{ background: 'var(--helps)' }} />Helping</span></div>
+          </div>
+          <div className="rows" style={{ gridTemplateRows: `repeat(${Math.ceil(sets.length / 2)}, auto)` }}>
+            {sets.map(([z, w]) => (
+              <button key={z} className="gain" title={w.helped ? `Helped in ${w.helpedIn.join(', ')}` : undefined} onPointerEnter={() => setZone(z)} onFocus={() => setZone(z)} onClick={() => go('lifts', `part:${ZONE_PART[z] ?? 'legs'}`)}>
+                <span>{ZONE_NAMES[z]}</span>
+                <span className="track"><i style={{ left: 0, width: `${(w.main / most) * 100}%` }} />{w.helped > 0 && <i className="helps" style={{ left: `${(w.main / most) * 100}%`, width: `${(w.helped / most) * 100}%` }} />}</span>
+                <span className="num">{w.main}{w.helped > 0 && <small> + {w.helped}</small>}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="trio">
         <section className="panel">

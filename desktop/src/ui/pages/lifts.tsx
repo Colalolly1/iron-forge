@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
-import { LIBRARY_MUSCLE, MUSCLE_GROUP_LABELS } from '../../../../src/data/exercises';
-import { muscleOf } from '../../../../src/utils/bodyParts';
+import { LIBRARY_MUSCLE } from '../../../../src/data/exercises';
 import { bestSession, Lift, LiftSession, longDate, measured, periodFor, sessionValue, shortDate } from '../../../../src/utils/stats';
 import { gainText, liftGain, nextTarget, PART_LABELS, spanText, STATS_RANGES, StatsRange, StrengthPart, strengthPartOf, strengthReport, targetGap, targetText } from '../../../../src/utils/strength';
 import { ago, neat, plural, setText, useForge } from '../data';
-import { Empty, Seg } from '../bits';
+import { Empty, musclesText, Seg } from '../bits';
 import { LineChart, Spark } from '../charts';
 
 let kept: StatsRange = 'all';
@@ -75,7 +74,7 @@ function One({ lift }: { lift: Lift }) {
   return (
     <>
       <div className="title">
-        <div><h1>{lift.name}</h1><p className="soft" style={{ marginTop: 3 }}>{lift.exercise ? MUSCLE_GROUP_LABELS[muscleOf(lift.exercise)] : ''}, {plural(lift.sessions.length, 'session')} since {shortDate(lift.sessions[0].time, true)}</p></div>
+        <div><h1>{lift.name}</h1>{lift.exercise && <p className="soft" style={{ marginTop: 3 }}>{musclesText(lift.exercise)}</p>}<p className="soft">{plural(lift.sessions.length, 'session')} since {shortDate(lift.sessions[0].time, true)}</p></div>
         {LIBRARY_MUSCLE.has(lift.exerciseId) && <button className="btn small" onClick={() => guide(lift.exerciseId)}>How to</button>}
       </div>
       <div className="facts">

@@ -12,6 +12,7 @@
   --heat: #f0702a; --heat-soft: rgba(240, 112, 42, 0.13); --on-heat: #160a04;
   --skin: #46525a; --h0: #2f393f; --h1: #8c3322; --h2: #bf3f1c; --h3: #ee6a24; --h4: #ffb454;
   --steel: #6f7d85; --steel-edge: #171b1e; --steel-hi: #87959d;
+  --helps: color-mix(in oklab, var(--h2) 42%, var(--steel));
   --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 :root[data-theme='light'] {
@@ -124,8 +125,9 @@ dialog[open] { animation: rise 0.2s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .map svg.body { width: 100%; height: 100%; max-height: 396px; overflow: visible; }
 .body .skin { fill: var(--skin); } .body .crease { fill: none; stroke: var(--panel); stroke-width: 1.1; stroke-linecap: round; opacity: 0.7; pointer-events: none; }
 .body [data-zone] { transition: fill 0.25s; } .body .on { stroke: var(--ink); stroke-width: 1.8; }
-.map .read { min-height: 42px; text-align: center; color: var(--ink-2); font-size: 13px; line-height: 1.4; }
+.map .read { min-height: 58px; text-align: center; color: var(--ink-2); font-size: 13px; line-height: 1.4; }
 .map .read b { display: block; color: var(--ink); font-size: 14px; font-weight: 650; }
+.map .read span { display: block; }
 .scale { display: flex; align-items: center; justify-content: center; gap: 3px; margin-top: 8px; color: var(--ink-3); font-size: 12px; }
 .scale i { width: 26px; height: 8px; border-radius: 2px; }
 .scale i:first-of-type { margin-left: 8px; } .scale i:last-of-type { margin-right: 8px; }
@@ -155,6 +157,12 @@ button.gain:hover { background: var(--hover); }
 .gain .track i { position: absolute; top: 0; bottom: 0; background: var(--heat); }
 .gain .track.down i { background: var(--steel); }
 .gain .num { text-align: right; font-weight: 600; }
+.sets7 { margin-top: 20px; }
+.sets7 .line { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 10px; } .sets7 .works { margin: 0; }
+.sets7 .rows { display: grid; grid-auto-flow: column; grid-template-columns: 1fr 1fr; column-gap: 44px; }
+.sets7 .gain { grid-template-columns: 112px 1fr 58px; }
+.sets7 .track .helps { background: var(--helps); } .sets7 .track i:last-child { border-radius: 0 4px 4px 0; }
+.sets7 .num small { color: var(--ink-2); font-size: 13px; font-weight: 500; }
 .best { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: baseline; width: calc(100% + 16px); padding: 6px 8px; margin: 0 -8px; border-radius: 8px; }
 .best:hover { background: var(--hover); }
 .best .when { color: var(--ink-3); font-size: 13px; min-width: 52px; text-align: right; }
@@ -195,6 +203,7 @@ td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .did { padding: 16px 0; border-top: 1px solid var(--line); }
 .did:first-of-type { border-top: 0; padding-top: 0; }
 .did .sets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.did .muscles { color: var(--ink-3); font-size: 13px; }
 .did .name { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .set { display: inline-flex; align-items: baseline; gap: 5px; padding: 5px 11px; background: var(--raised); border-radius: 7px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .set small { color: var(--ink-2); font-weight: 500; font-size: 13px; }
